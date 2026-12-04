@@ -1,147 +1,86 @@
 <!DOCTYPE html>
-<html>
+<html lang="fr">
 <head>
-  <meta charset="UTF-8" />
-  <title>External Frontend Example</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#020b25">
+  <title>AMZ Elite Entertainment | Game configuration</title>
   <link rel="stylesheet" href="../css/style.css">
-
+  <link rel="stylesheet" href="../css/amz-theme.css">
 </head>
 <body>
-  <h1>External Front-End</h1>
-
-  <div class="login-root">
-
-    <div class="box-root flex-flex flex-direction--column" style="min-height: 100vh;flex-grow: 1;">
-      <div class="loginbackground box-background--white padding-top--64">
-        <div class="loginbackground-gridContainer">
-          <div class="box-root flex-flex" style="grid-area: top / start / 8 / end;">
-            <div class="box-root" style="background-image: linear-gradient(white 0%, rgb(247, 250, 252) 33%); flex-grow: 1;">
-            </div>
-          </div>
-          <div class="box-root flex-flex" style="grid-area: 4 / 2 / auto / 5;">
-            <div class="box-root box-divider--light-all-2 animationLeftRight tans3s" style="flex-grow: 1;"></div>
-          </div>
-          <div class="box-root flex-flex" style="grid-area: 6 / start / auto / 2;">
-            <div class="box-root box-background--blue800" style="flex-grow: 1;"></div>
-          </div>
-          <div class="box-root flex-flex" style="grid-area: 7 / start / auto / 4;">
-            <div class="box-root box-background--blue animationLeftRight" style="flex-grow: 1;"></div>
-          </div>
-          <div class="box-root flex-flex" style="grid-area: 8 / 4 / auto / 6;">
-            <div class="box-root box-background--gray100 animationLeftRight tans3s" style="flex-grow: 1;"></div>
-          </div>
-          <div class="box-root flex-flex" style="grid-area: 2 / 15 / auto / end;">
-            <div class="box-root box-background--cyan200 animationRightLeft tans4s" style="flex-grow: 1;"></div>
-          </div>
-          <div class="box-root flex-flex" style="grid-area: 3 / 14 / auto / end;">
-            <div class="box-root box-background--blue animationRightLeft" style="flex-grow: 1;"></div>
-          </div>
-          <div class="box-root flex-flex" style="grid-area: 4 / 17 / auto / 20;">
-            <div class="box-root box-background--gray100 animationRightLeft tans4s" style="flex-grow: 1;"></div>
-          </div>
-          <div class="box-root flex-flex" style="grid-area: 5 / 14 / auto / 17;">
-            <div class="box-root box-divider--light-all-2 animationRightLeft tans3s" style="flex-grow: 1;"></div>
-          </div>
+  <div class="amz-app">
+    <header class="amz-topbar">
+      <a class="amz-brand" href="../index.html" aria-label="AMZ Elite Entertainment, accueil">
+        <span class="amz-brand-mark">A</span>
+        <span>AMZ ELITE<small>ENTERTAINMENT</small></span>
+      </a>
+      <span class="amz-top-label">Game setup · Step 02</span>
+    </header>
+    <main class="amz-main">
+      <section class="amz-heading">
+        <span class="amz-eyebrow">Final preparation</span>
+        <h1>GAME CONFIGURATION</h1>
+        <p>Set the match duration and enter each player's name.</p>
+      </section>
+      <section class="amz-panel">
+        <div class="amz-form-layout">
+          <section class="amz-form-section">
+            <h2 class="amz-section-title">Choose game time</h2>
+            <form id="formTime">
+              <input id="a" type="radio" name="gtime" value="10" checked>
+              <label for="a"><span></span>10 MIN</label>
+              <input id="b" type="radio" name="gtime" value="15">
+              <label for="b"><span></span>15 MIN</label>
+              <input id="c" type="radio" name="gtime" value="25">
+              <label for="c"><span></span>25 MIN</label>
+              <div class="worm" aria-hidden="true">
+                <div class="worm__segment"></div><div class="worm__segment"></div><div class="worm__segment"></div>
+                <div class="worm__segment"></div><div class="worm__segment"></div><div class="worm__segment"></div>
+                <div class="worm__segment"></div><div class="worm__segment"></div><div class="worm__segment"></div>
+                <div class="worm__segment"></div><div class="worm__segment"></div><div class="worm__segment"></div>
+                <div class="worm__segment"></div><div class="worm__segment"></div><div class="worm__segment"></div>
+                <div class="worm__segment"></div><div class="worm__segment"></div><div class="worm__segment"></div>
+                <div class="worm__segment"></div><div class="worm__segment"></div><div class="worm__segment"></div>
+                <div class="worm__segment"></div><div class="worm__segment"></div><div class="worm__segment"></div>
+                <div class="worm__segment"></div><div class="worm__segment"></div><div class="worm__segment"></div>
+                <div class="worm__segment"></div><div class="worm__segment"></div><div class="worm__segment"></div>
+              </div>
+            </form>
+          </section>
+          <section class="amz-form-section">
+            <h2 class="amz-section-title">Enter players pseudo</h2>
+            <form id="formpseudo">
+              <div class="pseudo1 field padding-bottom--24">
+                <label for="pseudo1">Player 1</label>
+                <input id="pseudo1" type="text" name="pseudo1" class="pseudo" autocomplete="off">
+              </div>
+              <div class="pseudo2 field padding-bottom--24">
+                <label for="pseudo2">Player 2</label>
+                <input id="pseudo2" type="text" name="pseudo2" class="pseudo" autocomplete="off">
+              </div>
+              <div class="pseudo3 field padding-bottom--24">
+                <label for="pseudo3">Player 3</label>
+                <input id="pseudo3" type="text" name="pseudo3" class="pseudo" autocomplete="off">
+              </div>
+              <div class="pseudo4 field padding-bottom--24">
+                <label for="pseudo4">Player 4</label>
+                <input id="pseudo4" type="text" name="pseudo4" class="pseudo" autocomplete="off">
+              </div>
+              <div class="field"><input id="sendBtn" type="submit" name="submit" value="Start game"></div>
+              <a class="ssolink" href="nbplayers.html">← BACK</a>
+            </form>
+          </section>
         </div>
-      </div>
-      <div class="box-root padding-top--24 flex-flex flex-direction--column" style="flex-grow: 1; z-index: 9;">
-        <div class="box-root padding-top--48 padding-bottom--24 flex-flex flex-justifyContent--center">
-          <h1><a href="http://blog.amzelitentertainment.com/" rel="dofollow">AMZ ElitEntertainment Foundation</a></h1>
-        </div>
-        <div class="formbg-outer">
-          <div class="formbg">
-            <div class="formbg-inner padding-horizontal--48">
-              <h2 class="padding-bottom--15">Choose Game Time</h2>
-              <form id="formTime">
-                <input id="a" type="radio" name="gtime" value="10" checked>
-                <label for="a"><span></span>10 MN</label>
-                <input id="b" type="radio" name="gtime" value="15">
-                <label for="b"><span></span>15 MN</label>
-                <input id="c" type="radio" name="gtime" value="25">
-                <label for="c"><span></span>25 MN</label>
-                <div class="worm">
-                  <div class="worm__segment"></div>
-                  <div class="worm__segment"></div>
-                  <div class="worm__segment"></div>
-                  <div class="worm__segment"></div>
-                  <div class="worm__segment"></div>
-                  <div class="worm__segment"></div>
-                  <div class="worm__segment"></div>
-                  <div class="worm__segment"></div>
-                  <div class="worm__segment"></div>
-                  <div class="worm__segment"></div>
-                  <div class="worm__segment"></div>
-                  <div class="worm__segment"></div>
-                  <div class="worm__segment"></div>
-                  <div class="worm__segment"></div>
-                  <div class="worm__segment"></div>
-                  <div class="worm__segment"></div>
-                  <div class="worm__segment"></div>
-                  <div class="worm__segment"></div>
-                  <div class="worm__segment"></div>
-                  <div class="worm__segment"></div>
-                  <div class="worm__segment"></div>
-                  <div class="worm__segment"></div>
-                  <div class="worm__segment"></div>
-                  <div class="worm__segment"></div>
-                  <div class="worm__segment"></div>
-                  <div class="worm__segment"></div>
-                  <div class="worm__segment"></div>
-                  <div class="worm__segment"></div>
-                  <div class="worm__segment"></div>
-                  <div class="worm__segment"></div>
-                </div>
-              </form>
-              <h2 class="padding-bottom--15">Enter Players Pseudo</h2>
-              <form id="formpseudo">
-
-                <div class="pseudo1 field padding-bottom--24">
-                  <label for="pseudo1">Player 1</label>
-                  <input type="text" name="pseudo1" class="pseudo">
-                </div>
-
-                <div class="pseudo2 field padding-bottom--24">
-                  <div class="grid--50-50">
-                    <label for="pseudo2">Player 2</label>
-                  </div>
-                  <input type="text" name="pseudo2" class="pseudo">
-                </div>
-
-                <div class="pseudo3 field padding-bottom--24">
-                  <label for="pseudo3">Player 3</label>
-                  <input type="text" name="pseudo3" class="pseudo">
-                </div>
-
-                <div class="pseudo4 field padding-bottom--24">
-                  <label for="pseudo4">Player 4</label>
-                  <input type="text" name="pseudo4" class="pseudo">
-                </div>
- 
-                <div class="field padding-bottom--24">
-                  <input id="sendBtn" type="submit" name="submit" value="Submit">
-                </div>
-                <div class="field">
-                  <a class="ssolink" href="#">BACK</a>
-                </div>
-              </form>
-
-            </div>
-          </div>
-          <div class="footer-link padding-top--24">
-           <!-- <span>Don't have an account? <a href="">Sign up</a></span>-->
-            <div class="listing padding-top--24 padding-bottom--24 flex-flex center-center">
-              <span><a href="#">© Amz Elite Entertainment</a></span>
-              <span><a href="#">Contact</a></span>
-              <span><a href="#">Privacy & terms</a></span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+      </section>
+    </main>
+    <footer class="amz-footer">
+      <span>© AMZ Elite Entertainment</span>
+      <a href="#">Contact</a>
+      <a href="#">Privacy &amp; terms</a>
+    </footer>
   </div>
-
-
-
+  <script src="../js/game-registry.js"></script>
   <script src="../js/config.js"></script>
   <script src="../js/apiService.js"></script>
   <script src="../js/code.js"></script>

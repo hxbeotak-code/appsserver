@@ -48,11 +48,12 @@ formPseudo.addEventListener("submit", async (e) => {
 console.log(gameconfiguration);
 console.log(gameConfig);
 
-if (gameconfiguration.gamename == "arcade basket") {
-    await sendData(gameConfig,"192.168.1.202");
-}else if (gameconfiguration.gamename == "arcade connect4") {
-    await sendData(gameConfig,"192.168.1.200");
-}else if (gameconfiguration.gamename == "arcade loyinle") {
-    await sendData(gameConfig,"192.168.1.205");
-}
+const selectedMachine = window.AMZ_GAME_REGISTRY && window.AMZ_GAME_REGISTRY.findByTitle(gameconfiguration.gamename);
+
+    if (!selectedMachine) {
+        alert("Aucune machine n'est configurée pour ce jeu : " + gameconfiguration.gamename);
+        return;
+    }
+
+    await sendData(gameConfig, selectedMachine.ip);
 });

@@ -1,73 +1,42 @@
 <!DOCTYPE html>
-<html>
+<html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <title>External Frontend Example</title>
-  <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/home.css">
-
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#06112f" />
+  <title>AMZ | Game Control Center</title>
+  <link rel="stylesheet" href="css/amz-portal.css" />
 </head>
 <body>
-  <h1>External Front-End</h1>
+  <div class="portal-shell">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="AMZ Game Control Center">
+        <span class="brand-mark">AMZ</span>
+        <span class="brand-copy"><strong>AMZ INTERACTIVE</strong><small>GAME CONTROL CENTER</small></span>
+      </a>
+      <div class="network-indicator"><span class="pulse"></span> RÉSEAU LOCAL</div>
+    </header>
 
-  <div class="login-root">
-    <div class="box-root flex-flex flex-direction--column" style="min-height: 100vh;flex-grow: 1;">
-      <div class="loginbackground box-background--white padding-top--64">
-        <div class="loginbackground-gridContainer">
-          <div class="box-root flex-flex" style="grid-area: top / start / 8 / end;">
-            <div class="box-root" style="background-image: linear-gradient(white 0%, rgb(247, 250, 252) 33%); flex-grow: 1;">
-            </div>
-          </div>
-          <div class="box-root flex-flex" style="grid-area: 4 / 2 / auto / 5;">
-            <div class="box-root box-divider--light-all-2 animationLeftRight tans3s" style="flex-grow: 1;"></div>
-          </div>
-          <div class="box-root flex-flex" style="grid-area: 6 / start / auto / 2;">
-            <div class="box-root box-background--blue800" style="flex-grow: 1;"></div>
-          </div>
-          <div class="box-root flex-flex" style="grid-area: 7 / start / auto / 4;">
-            <div class="box-root box-background--blue animationLeftRight" style="flex-grow: 1;"></div>
-          </div>
-          <div class="box-root flex-flex" style="grid-area: 8 / 4 / auto / 6;">
-            <div class="box-root box-background--gray100 animationLeftRight tans3s" style="flex-grow: 1;"></div>
-          </div>
-          <div class="box-root flex-flex" style="grid-area: 2 / 15 / auto / end;">
-            <div class="box-root box-background--cyan200 animationRightLeft tans4s" style="flex-grow: 1;"></div>
-          </div>
-          <div class="box-root flex-flex" style="grid-area: 3 / 14 / auto / end;">
-            <div class="box-root box-background--blue animationRightLeft" style="flex-grow: 1;"></div>
-          </div>
-          <div class="box-root flex-flex" style="grid-area: 4 / 17 / auto / 20;">
-            <div class="box-root box-background--gray100 animationRightLeft tans4s" style="flex-grow: 1;"></div>
-          </div>
-          <div class="box-root flex-flex" style="grid-area: 5 / 14 / auto / 17;">
-            <div class="box-root box-divider--light-all-2 animationRightLeft tans3s" style="flex-grow: 1;"></div>
-          </div>
-        </div>
-      </div>
-      <div class="box-root padding-top--24 flex-flex flex-direction--column" style="flex-grow: 1; z-index: 9;">
-        <div class="box-root padding-top--48 padding-bottom--24 flex-flex flex-justifyContent--center">
-          <h1><a href="http://blog.amzelitentertainment.com/" rel="dofollow">AMZ ElitEntertainment Foundation</a></h1>
-        </div>
-        <div class="formbg-outer">
-          <div class="formbg">
-            <div class="formbg-inner padding-horizontal--48">
-              <span class="padding-bottom--15 libelle">CHOOSE GAME</span><br><br>
-              <div class="page-container">
-                <div class="img-gallery">
+    <main>
+      <section class="hero">
+        <div class="eyebrow"><span></span> ARCADE MANAGEMENT SYSTEM</div>
+        <h1>GAME <em>CONTROL</em><br />CENTER</h1>
+        <p class="hero-copy">Sélectionnez une machine pour accéder à son interface de configuration.</p>
+        <div class="hero-meta"><span class="meta-line"></span><span id="machine-count">3 MACHINES ENREGISTRÉES</span></div>
+      </section>
 
-                </div>
-               <div class="listing padding-top--24 padding-bottom--24 flex-flex center-center">
-              <span><a href="#">© Amz Elite Entertainment</a></span>
-              <span><a href="#">Contact</a></span>
-              <span><a href="#">Privacy & terms</a></span>
-            </div>
-          </div>
+      <section class="machines-section" aria-labelledby="machines-title">
+        <div class="section-heading">
+          <div><span class="section-kicker">VOTRE PARC ARCADE</span><h2 id="machines-title">Machines de jeux</h2></div>
+          <span class="section-note">SÉLECTIONNER POUR CONFIGURER <span>↗</span></span>
         </div>
-      </div>
-    </div>
+        <div class="machine-grid" id="machine-grid" aria-live="polite"></div>
+      </section>
+    </main>
+
+    <footer class="footer"><span>© AMZ INTERACTIVE TECHNOLOGY</span><span>LOCAL NETWORK · LAN</span></footer>
   </div>
-
-
-  <script src="js/code1.js"></script>
+  <script src="js/game-registry.js"></script>
+  <script src="js/portal.js"></script>
 </body>
 </html>
