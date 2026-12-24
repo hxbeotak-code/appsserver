@@ -9,6 +9,7 @@
  * GET ?action=diagnostics   → coordinateur, file d'attente, état du comptage
  * POST ?action=ingest       → reçoit les parties d'une autre machine (coordinateur)
  * POST ?action=reset        → réinitialisation NON destructive [admin + mot de passe]
+ *                             scope=global (défaut) ou scope=machine&machineId=…
  */
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
@@ -80,10 +81,43 @@ try {
         if (!amz_auth_check_password($password)) {
             amz_error('Mot de passe incorrect — réinitialisation refusée', 401);
         }
-        $stats = amz_stats_reset('admin', (string) ($input['note'] ?? ''));
+
+        $note  = (string) ($input['note'] ?? '');
+        $scope = (string) ($input['scope'] ?? amz_q('scope') ?? 'global');
+
+        /* Réinitialisation d'UNE machine (étape 11) */
+        if ($scope === 'machine') {
+            $machineId = trim((string) ($input['machineId'] ?? amz_q('machineId') ?? ''));
+            $machine   = null;
+            foreach ((array) $registry['machines'] as $m) {
+                if ((string) $m['id'] === $machineId) {
+                    $machine = $m;
+                    break;
+                }
+            }
+            if ($machine === null) {
+                amz_error('Machine inconnue : ' . $machineId, 404);
+            }
+            $stats = amz_stats_reset_machine(
+                (string) $machine['id'],
+                'admin',
+                $note,
+                (string) ($machine['name'] ?? $machine['id'])
+            );
+            @unlink(JsonStore::path('health-cache.json'));
+            amz_ok([
+                'message' => 'Compteurs de « ' . ($machine['name'] ?? $machine['id']) . ' » remis à zéro — les autres machines et l\'historique sont intacts',
+                'scope'   => 'machine',
+                'machineId' => $machine['id'],
+                'stats'   => amz_stats_report($stats),
+            ]);
+        }
+
+        $stats = amz_stats_reset('admin', $note);
         @unlink(JsonStore::path('health-cache.json'));   // l'état du parc sera recalculé
         amz_ok([
             'message' => 'Compteurs réinitialisés — l\'historique est conservé',
+            'scope'   => 'global',
             'stats'   => amz_stats_report($stats),
         ]);
     }

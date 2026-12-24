@@ -65,24 +65,29 @@ function amz_launch_service(array $registry, array $machine, array $payload, arr
     $electron = amz_post_json($targetUrl, $payload, $timeoutMs);
     $accepted = in_array($electron['httpCode'], AMZ_ACCEPTED_CODES, true);
 
-    /* --- Nombre de joueurs et durée, extraits de la configuration --- */
-    $playersCount = 0;
-    foreach (['players', 'pseudos'] as $key) {
-        if (isset($payload[$key]) && is_array($payload[$key])) {
-            $playersCount = count(array_filter($payload[$key], static fn($v) => $v !== null && $v !== ''));
-            break;
-        }
-    }
-    if ($playersCount === 0) {
-        $nb = 0;
-        foreach (['pseudo1', 'pseudo2', 'pseudo3', 'pseudo4'] as $key) {
-            if (!empty($payload[$key])) {
-                $nb++;
+    /* --- Nombre de joueurs et durée, extraits de la configuration ---
+       Comptabilité (étape 11) : le nombre retenu est celui que l'opérateur a
+       choisi à l'écran (« 3 joueurs »), même si un nom est resté vide ; à
+       défaut, on compte les pseudos réellement transmis. */
+    $playersCount = (int) ($payload['nbPlayers'] ?? $payload['playersCount'] ?? $payload['nbplayers'] ?? 0);
+    if ($playersCount <= 0) {
+        foreach (['players', 'pseudos'] as $key) {
+            if (isset($payload[$key]) && is_array($payload[$key])) {
+                $playersCount = count(array_filter($payload[$key], static fn($v) => $v !== null && $v !== ''));
+                break;
             }
         }
-        $playersCount = $nb > 0 ? $nb : (int) ($payload['playersCount'] ?? $payload['nbplayers'] ?? 0);
+        if ($playersCount === 0) {
+            foreach (['pseudo1', 'pseudo2', 'pseudo3', 'pseudo4'] as $key) {
+                if (!empty($payload[$key])) {
+                    $playersCount++;
+                }
+            }
+        }
     }
-    $duration = (int) ($payload['duration'] ?? $payload['gametime'] ?? $payload['gameDuration'] ?? 0);
+    $playersCount = max(0, min(8, $playersCount));
+    $duration     = (int) ($payload['duration'] ?? $payload['gametime'] ?? $payload['gameDuration'] ?? 0);
+    $durationUnit = (string) ($payload['durationUnit'] ?? '');
 
     /* --- Mode test : on mesure, on ne compte pas --- */
     if (!empty($meta['dryRun'])) {
@@ -118,6 +123,7 @@ function amz_launch_service(array $registry, array $machine, array $payload, arr
             'eventId'      => (string) ($meta['eventId'] ?? ''),
             'playersCount' => $playersCount,
             'duration'     => $duration,
+            'durationUnit' => $durationUnit,
             'source'       => (string) ($_SERVER['REMOTE_ADDR'] ?? ''),
             'payloadHash'  => hash('sha256', (string) $machine['id'] . '|' . json_encode($payload)),
         ]

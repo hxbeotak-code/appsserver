@@ -119,6 +119,36 @@ if (amz_method() === 'POST') {
                 exit;
             }
 
+            /* ---------- Remise à zéro des compteurs d'UNE machine ----------
+               Non destructif : seule la date d'origine de cette machine change,
+               les parties restent dans l'historique (étape 11). */
+            case 'reset-machine': {
+                $id = trim((string) ($_POST['id'] ?? ''));
+                $index = amz_machine_index($registry, $id);
+                if ($index === null) {
+                    throw new RuntimeException('Machine introuvable : ' . $id);
+                }
+                $machine = $registry['machines'][$index];
+
+                if (!amz_auth_check_password((string) ($_POST['password'] ?? ''))) {
+                    throw new RuntimeException('Mot de passe incorrect — les compteurs n\'ont pas été modifiés.');
+                }
+                if (empty($_POST['confirm'])) {
+                    throw new RuntimeException('Cochez la case de confirmation avant de remettre à zéro.');
+                }
+
+                amz_stats_reset_machine(
+                    (string) $machine['id'],
+                    'admin',
+                    trim((string) ($_POST['note'] ?? '')),
+                    (string) ($machine['name'] ?? $machine['id'])
+                );
+                @unlink(JsonStore::path(AMZ_HEALTH_CACHE));
+
+                header('Location: admin.php?ok=' . rawurlencode('Compteurs de « ' . ($machine['name'] ?? $id) . ' » remis à zéro (les autres machines sont intactes)') . '#m-' . urlencode((string) $machine['id']));
+                exit;
+            }
+
             /* ---------- Réglages généraux ---------- */
             case 'settings': {
                 $s = $_POST['settings'] ?? [];
@@ -231,8 +261,21 @@ $formValue = static fn(string $key, mixed $fallback = ''): string
     => htmlspecialchars((string) ($form[$key] ?? $fallback), ENT_QUOTES);
 $checked = static fn(string $key): string => !empty($form[$key]) ? 'checked' : '';
 
+$addresses = amz_addresses_report($registry);
+
 $imageLibrary = $registry['imageLibrary'] ?? [];
 $health = amz_health_states($registry, ['maxAgeMs' => 5000, 'timeoutMs' => 1200]);
+
+/* Compteurs par machine, pour la remise à zéro individuelle (étape 11) */
+$statsAll = amz_stats_report(amz_stats_load(), '2000-01-01', date('Y-m-d'));
+$statsById = [];
+foreach ((array) ($statsAll['machines'] ?? []) as $row) {
+    $statsById[(string) $row['machineId']] = $row;
+}
+foreach ((array) ($statsAll['machineResets'] ?? []) as $mid => $iso) {
+    $statsById[(string) $mid] = ($statsById[(string) $mid] ?? ['machineId' => $mid, 'total' => 0, 'players' => 0]);
+    $statsById[(string) $mid]['resetAt'] = $iso;
+}
 $healthById = [];
 foreach ($health['machines'] as $hm) {
     $healthById[$hm['id']] = $hm;
@@ -241,7 +284,7 @@ foreach ($health['machines'] as $hm) {
 amz_page_start(
     'Administration du parc',
     'admin.php',
-    'Ajouter, modifier, désactiver ou supprimer une machine — et changer une adresse IP sans toucher au code.'
+    'Ajouter, modifier, désactiver ou supprimer une machine. Les adresses IP se règlent dans config/adresses.txt.'
 );
 ?>
 
@@ -256,6 +299,119 @@ amz_page_start(
   <div class="banner err" style="margin-bottom:16px">
     <span class="dot err"></span><span><?= htmlspecialchars($errors['global']) ?></span>
   </div>
+<?php endif; ?>
+
+<!-- Adresses du parc : fichier unique (config/adresses.txt) -->
+<?php if (!$addresses['exists']): ?>
+  <div class="banner err" style="margin-bottom:16px">
+    <span class="dot err"></span>
+    <span>
+      Fichier <span class="mono">config/adresses.txt</span> introuvable :
+      aucune adresse n'est déclarée. Créez-le avec une ligne par jeu
+      (<span class="mono">basket = 192.168.1.202</span>) et une ligne
+      <span class="mono">coordinateur = http://…/appsserver/</span>.
+    </span>
+  </div>
+<?php else: ?>
+  <section class="card address-card" style="margin-bottom:16px">
+    <div class="spread">
+      <h2>Adresses du parc</h2>
+      <span class="small muted">
+        <span class="mono">config/adresses.txt</span>
+        · <?= (int) $addresses['count'] ?> adresse(s) de jeu
+        · modifié le <?= $addresses['mtime'] !== null ? htmlspecialchars(date('d/m/Y H:i', strtotime($addresses['mtime']))) : '—' ?>
+      </span>
+    </div>
+    <p class="small muted" style="margin:6px 0 0">
+      C'est le <strong>seul endroit</strong> où changer une adresse : elle s'applique partout
+      (portail, tableau de bord, statistiques, liaison). Coordinateur actuel :
+      <span class="mono"><?= htmlspecialchars((string) ($addresses['central'] ?? $registry['central']['baseUrl'] ?? '')) ?></span>
+    </p>
+    <?php if ($addresses['missing'] !== []): ?>
+      <p class="small" style="margin:8px 0 0">
+        <span class="pill warn">à compléter</span>
+        Machine(s) sans ligne dans le fichier :
+        <strong><?= htmlspecialchars(implode(', ', $addresses['missing'])) ?></strong>
+        — elles gardent leur ancienne adresse en attendant.
+      </p>
+    <?php endif; ?>
+    <?php if ($addresses['unknown'] !== []): ?>
+      <p class="small" style="margin:6px 0 0">
+        <span class="pill warn">sans machine</span>
+        Ligne(s) sans machine correspondante :
+        <strong><?= htmlspecialchars(implode(', ', $addresses['unknown'])) ?></strong>
+        (machine supprimée ? ligne à effacer).
+      </p>
+    <?php endif; ?>
+    <?php if ($addresses['errors'] !== []): ?>
+      <p class="small" style="margin:6px 0 0;color:var(--err)">
+        Erreur(s) de lecture : <?= htmlspecialchars(implode(' · ', $addresses['errors'])) ?>
+      </p>
+    <?php endif; ?>
+  </section>
+<?php endif; ?>
+
+<?php
+/* ---------- Remise à zéro des compteurs d'une machine (étape 11) ----------
+   Vue dédiée : la confirmation a besoin de place (mot de passe + case + note),
+   on ne l'entasse donc pas dans la ligne de la machine. */
+$resetId = trim((string) ($_GET['reset'] ?? ''));
+if ($resetId === '' && $action === 'reset-machine' && isset($errors['global'])) {
+    $resetId = trim((string) ($_POST['id'] ?? ''));            // on réaffiche le formulaire en erreur
+}
+$resetIndex   = $resetId !== '' ? amz_machine_index($registry, $resetId) : null;
+$resetMachine = $resetIndex !== null ? $registry['machines'][$resetIndex] : null;
+$resetStats   = $resetMachine !== null ? ($statsById[(string) $resetMachine['id']] ?? null) : null;
+?>
+
+<?php if ($resetMachine !== null): ?>
+<section class="card reset-card" id="zone-reset">
+  <div class="spread">
+    <h2>Remise à zéro des compteurs — <?= htmlspecialchars((string) $resetMachine['name']) ?></h2>
+    <a class="btn ghost" href="admin.php#m-<?= htmlspecialchars(urlencode((string) $resetMachine['id'])) ?>">Annuler</a>
+  </div>
+
+  <p class="reset-summary">
+    Cette machine a compté
+    <strong><?= (int) ($resetStats['total'] ?? 0) ?></strong> partie(s) et
+    <strong><?= (int) ($resetStats['players'] ?? 0) ?></strong> joueur(s)
+    depuis la dernière remise à zéro<?php if (!empty($resetStats['resetAt'])): ?>
+      (origine : <?= htmlspecialchars(date('d/m/Y H:i', strtotime((string) $resetStats['resetAt']))) ?>)<?php endif; ?>.
+  </p>
+
+  <form method="post" action="admin.php" class="admin-reset-form">
+    <input type="hidden" name="action" value="reset-machine">
+    <input type="hidden" name="id" value="<?= htmlspecialchars((string) $resetMachine['id']) ?>">
+
+    <p class="hint">
+      Seuls les compteurs de cette machine repartent de zéro — parties, joueurs et heures de pointe.
+      Les autres machines ne bougent pas et <strong>aucune partie n'est supprimée</strong> :
+      l'historique complet reste disponible pour les exports et le tableau de bord.
+      Le geste est inscrit au journal des remises à zéro (page statistiques).
+    </p>
+
+    <label class="field">Mot de passe administrateur
+      <input type="password" name="password" required autocomplete="current-password">
+    </label>
+    <label class="field">Note (facultative, visible dans le journal)
+      <input type="text" name="note" maxlength="120" placeholder="ex. fin de mois, maintenance…">
+    </label>
+    <label class="check-inline">
+      <input type="checkbox" name="confirm" value="1" required>
+      <span>Je confirme la remise à zéro des compteurs de <?= htmlspecialchars((string) $resetMachine['name']) ?>.</span>
+    </label>
+
+    <div class="row">
+      <button class="danger" type="submit">Remettre les compteurs à zéro</button>
+      <a class="btn ghost" href="admin.php#m-<?= htmlspecialchars(urlencode((string) $resetMachine['id'])) ?>">Annuler</a>
+    </div>
+  </form>
+</section>
+<?php elseif ($resetId !== ''): ?>
+<section class="card reset-card" id="zone-reset">
+  <h2>Machine introuvable</h2>
+  <p class="small muted">Aucune machine ne porte l'identifiant « <?= htmlspecialchars($resetId) ?> ».</p>
+</section>
 <?php endif; ?>
 
 <div class="spread" style="margin-bottom:14px">
@@ -297,6 +453,21 @@ amz_page_start(
             <span class="dot <?= htmlspecialchars((string) ($hs['color'] ?? 'idle')) ?>"></span>
             <?= htmlspecialchars((string) ($hs['label'] ?? 'non vérifiée')) ?>
           </span>
+        </div>
+
+        <div class="admin-counters">
+          <span class="small">
+            <strong><?= (int) ($statsById[(string) $m['id']]['total'] ?? 0) ?></strong> partie(s) ·
+            <strong><?= (int) ($statsById[(string) $m['id']]['players'] ?? 0) ?></strong> joueur(s)
+            <span class="muted">depuis la dernière remise à zéro</span>
+          </span>
+          <?php if (!empty($statsById[(string) $m['id']]['resetAt'])): ?>
+            <span class="small muted">origine : <?= htmlspecialchars(date('d/m/Y H:i', strtotime((string) $statsById[(string) $m['id']]['resetAt']))) ?></span>
+          <?php endif; ?>
+
+          <a class="admin-reset-link" href="admin.php?reset=<?= htmlspecialchars(urlencode((string) $m['id'])) ?>#zone-reset">
+            ↺ Remettre les compteurs à zéro
+          </a>
         </div>
 
         <div class="admin-actions">
@@ -356,10 +527,18 @@ amz_page_start(
         <?php if (isset($errors['id'])): ?><span class="field-error"><?= htmlspecialchars($errors['id']) ?></span><?php endif; ?>
       </label>
 
-      <label class="field">Adresse IP du PC de jeu *
-        <input name="ip" value="<?= $formValue('ip') ?>" required placeholder="192.168.1.202" inputmode="decimal">
+      <div class="field field-readonly">
+        <span>Adresse IP du PC de jeu</span>
+        <?php $declaredIp = amz_address_config_for((string) ($formValue('id') !== '' ? $formValue('id') : amz_slug((string) ($_POST['name'] ?? '')))); ?>
+        <?php if ($declaredIp !== null): ?>
+          <span class="mono address-value"><?= htmlspecialchars((string) $declaredIp['ip']) ?></span>
+          <span class="hint">Lue dans <span class="mono">config/adresses.txt</span> (ligne « <?= htmlspecialchars((string) ($formValue('id') !== '' ? $formValue('id') : amz_slug((string) ($_POST['name'] ?? '')))) ?> »).</span>
+        <?php else: ?>
+          <span class="mono address-value muted">à déclarer</span>
+          <span class="hint">Ajoutez une ligne <span class="mono">identifiant = adresse</span> dans <span class="mono">config/adresses.txt</span>, puis enregistrez à nouveau.</span>
+        <?php endif; ?>
         <?php if (isset($errors['ip'])): ?><span class="field-error"><?= htmlspecialchars($errors['ip']) ?></span><?php endif; ?>
-      </label>
+      </div>
 
       <label class="field">Port du serveur web (XAMPP)
         <input name="webPort" type="number" min="1" max="65535" value="<?= $formValue('webPort', '80') ?>">
@@ -489,10 +668,11 @@ amz_page_start(
         <input name="settings[electronPort]" type="number" min="1" max="65535"
                value="<?= (int) ($registry['settings']['electronPort'] ?? 3000) ?>">
       </label>
-      <label class="field">Coordinateur (source de vérité)
-        <input name="central[baseUrl]" value="<?= htmlspecialchars((string) ($registry['central']['baseUrl'] ?? '')) ?>"
-               placeholder="http://192.168.1.202/appsserver/">
-      </label>
+      <div class="field field-readonly">
+        <span>Coordinateur (source de vérité)</span>
+        <span class="mono address-value"><?= htmlspecialchars((string) ($registry['central']['baseUrl'] ?? '')) ?></span>
+        <span class="hint">Défini par la ligne <span class="mono">coordinateur =</span> de <span class="mono">config/adresses.txt</span>.</span>
+      </div>
       <label class="field">Mode
         <select name="central[mode]">
           <?php foreach (['hybrid' => 'Hybride (recommandé)', 'central' => 'Tout par le coordinateur', 'local' => 'Local uniquement'] as $value => $label): ?>

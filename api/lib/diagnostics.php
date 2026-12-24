@@ -83,6 +83,18 @@ function amz_run_diagnostics(): array
         'warn'
     );
 
+    /* ---------- Fichier d'adresses (étape 12) ---------- */
+    $addr = amz_addresses();
+    if (!$addr['exists']) {
+        $add('addresses', "Fichier d'adresses présent", false, $addr['file'] . ' introuvable', 'error');
+    } else {
+        $addrOk = $addr['readable'] && $addr['machines'] !== [] && $addr['errors'] === [];
+        $addrDetail = count($addr['machines']) . ' adresse(s) de jeu lue(s)'
+            . ($addr['central'] !== null ? ' · coordinateur ' . $addr['central'] : ' · coordinateur non déclaré')
+            . ($addr['errors'] !== [] ? ' · ' . implode(' ; ', array_slice($addr['errors'], 0, 2)) : '');
+        $add('addresses', "Fichier d'adresses lisible", $addrOk, $addrDetail, 'error');
+    }
+
     /* ---------- Authentification ---------- */
     $authOk = false;
     $mustChange = false;

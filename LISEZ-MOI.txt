@@ -1,4 +1,4 @@
-AMZ GAME MANAGER v3 — ÉTAPE 2 (socle serveur + registre des machines)
+AMZ GAME MANAGER v3 — ÉTAPE 12 (adresses dans un seul fichier + joueurs/remise à zéro étape 11)
 =====================================================================
 
 CONTENU
@@ -6,6 +6,7 @@ CONTENU
                   lancement + comptage des parties)
   assets/images/  visuels des jeux (origine) + assets/images/web/ (optimisés 900px)
   data/           Données : machines.json (registre) — protégé en lecture web
+  config/         adresses.txt : adresses du coordinateur et des PC de jeux
   css/ js/        Charte AMZ + client d'API partagé
   partials/       Gabarit commun des pages
   index.php       Accueil provisoire (remplacé à l'étape 3)
@@ -67,11 +68,69 @@ CORRECTIF DUREE BASKET (etape 10)
      (python3 n'existe pas par defaut sous Windows ; le lanceur Python s'appelle "py")
   Analyse detaillee : docs/ANALYSE-CRAZYSHOOT-DUREE.md
 
+ANNONCE VOCALE "GOAL" — JEU BASKET (crazyshoot)
+  Le jeu prononce "GOAL" quand le ballon est detecte par le capteur du panier
+  (message Arduino "pt1") et sur le bonus des 3 paniers en 5 s ("bns").
+  Installation sur le PC du basket (Windows, rien a installer d'autre) :
+     1. copier electron/outils/patch-crazyshoot-goal.js dans crazyshootUI\renderer\js
+     2. cd crazyshootUI\renderer\js
+        node patch-crazyshoot-goal.js
+        node --check renderer.js
+     (version Python equivalent : py patch-crazyshoot-goal.py)
+  Le script est autonome : il installe amz-goal-voice.js, ajoute la balise dans
+  index.html et les deux appels dans renderer.js. Sauvegarde : renderer.js.avant-tts
+  Reglages sans code (console du jeu) : amzGoalText, amzGoalGapMs, amzGoalRate,
+  amzGoalPitch ; diagnostic : amzGoalInfo()
+  Guide complet : docs/CRAZYSHOOT-GOAL-VOCAL.md
+
 MISE EN PLACE D'UNE PARTIE (etape 10)
   views/nbplayers.php?gmname=<cle>   choix du nombre de joueurs (limite par machine)
   views/config.php?nbplayers=N&gmname=<cle>   durees + noms, puis LANCER LA PARTIE
   Reglages par machine dans l'administration : nombre max de joueurs, durees, unite (min ou s/tour).
   Fonctionne sans JavaScript ; avec JS, affichage du resultat et retour au portail apres 8 s.
+
+ADRESSES DU PARC — UN SEUL FICHIER (etape 12)
+  config/adresses.txt contient TOUTES les adresses :
+     coordinateur = http://192.168.1.202/appsserver/     serveur central
+     basket   = 192.168.1.202                           PC des jeux
+     connect4 = 192.168.1.200
+     voltrush = 192.168.1.205
+  Pour changer une adresse : modifier la ligne, enregistrer, actualiser. Rien d'autre.
+  - les majuscules, les espaces, # commentaires et http:// sont toleres
+  - facultatif : basket.port = 3100  (port du jeu), mode = hybride|central|local
+  - l'administration n'a plus de champ IP ni de champ coordinateur : elle affiche
+    la valeur lue et signale les lignes a completer
+  - nouvel ordre pour ajouter une machine : 1) ligne dans config/adresses.txt
+    2) fiche dans l'administration
+  - diagnostic.php verifie le fichier ("Fichier d'adresses lisible")
+  Guide complet : docs/ADRESSES-IP.md
+
+COMPTABILITÉ — JOUEURS ET REMISE À ZÉRO PAR MACHINE (étape 11)
+  Chaque partie enregistre désormais le NOMBRE DE JOUEURS envoyé par l'écran de
+  configuration (borné 0 à 8), en plus de la durée et des pseudos.
+    stats.php      chiffres clés joueurs, colonnes "Joueurs" et "Joueurs / partie",
+                   bandeau "N parties · M joueurs · X joueur(s)/partie"
+    dashboard.php  joueurs du jour et de la semaine
+    index.php      joueurs du jour dans la ligne d'etat
+    export CSV     date;parties;joueurs;<machine>_parties;<machine>_joueurs;... + ligne TOTAL
+  Aucun tarif n'est codé : le prix par joueur (FCFA) viendra à l'étape tarifaire.
+
+  REMISE À ZÉRO D'UNE SEULE MACHINE
+    admin.php -> sous chaque machine : "N partie(s) · M joueur(s)" puis le lien
+                 "Remettre les compteurs à zéro" qui ouvre une page de confirmation
+                 dediee (admin.php?reset=<machine>) avec mot de passe + case + note
+    Effet : les compteurs de CETTE machine repartent de zéro (parties, joueurs,
+            heures de pointe). Les autres machines ne bougent pas et AUCUNE partie
+            n'est supprimée. Le journal de stats.php note la portée ("machine").
+    Par l'API : POST /api/stats.php?action=reset
+                { "scope": "machine", "machineId": "basket", "password": "..." }
+  La remise à zéro globale (étape 8) reste disponible et n'a pas changé de
+  comportement ; elle efface aussi les dates de remise à zéro par machine.
+
+  Où sont ces chiffres : data/games.json -> periods[jour].byMachine[machine]
+  = { games, players, hours, hoursPlayers }. Une ligne par jour et par machine,
+  conservée sans limite (le détail des 5 000 dernières parties est à part).
+  Détail complet : docs/ETAPE-11-RAPPORT.md
 
 TABLEAU DE BORD (etape 9)
   dashboard.php                      etat du parc, alertes, compteurs du jour,
@@ -92,6 +151,7 @@ STATISTIQUES (etape 7)
   GET /api/stats.php?action=export&format=csv|json
   GET /api/stats.php?action=diagnostics   coordinateur + file d'attente
   POST /api/stats.php?action=reset        reinitialisation non destructive (admin)
+                                          scope=global (defaut) ou scope=machine&machineId=...
   Mode hybride : chaque machine transmet ses parties au coordinateur ;
   s'il est eteint, les parties sont mises en file et renvoyees a son retour.
 
@@ -135,5 +195,5 @@ COMPTAGE DES PARTIES (règle v3)
   comptée meme si le portail n'est pas installe sur ce PC. Voir docs/DECISIONS.md (D9).
 
 PROCHAINE ÉTAPE
-  3 · Portail d'accueil : grille d'icônes générée depuis le registre (visuels
-      de assets/images/web/), clic -> http://<ip>/appsserver/?launch=<jeu>
+  12 · Tarifs en FCFA : prix par joueur configurable, montant par machine et par
+       jour, recapitulatif de caisse. (À confirmer avec vous.)

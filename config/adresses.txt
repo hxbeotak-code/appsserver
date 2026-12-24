@@ -1,0 +1,37 @@
+# ============================================================================
+#  AMZ GAME MANAGER — ADRESSES DU PARC
+#  ---------------------------------------------------------------------------
+#  C'EST LE SEUL FICHIER À MODIFIER POUR CHANGER UNE ADRESSE.
+#  Toutes les pages (portail, tableau de bord, statistiques, administration)
+#  lisent les adresses ici. Aucune adresse n'est écrite ailleurs dans le code.
+#
+#  Format :   nom = valeur
+#  - tout ce qui suit un # est un commentaire
+#  - les majuscules et les espaces autour du signe = sont ignorés
+#  - on peut écrire l'adresse avec ou sans http:// et avec ou sans / final
+# ============================================================================
+
+# ---------------------------------------------------------------------------
+# 1) SERVEUR CENTRAL (le "coordinateur" : le PC qui rassemble les statistiques)
+# ---------------------------------------------------------------------------
+# C'est le PC du BASKET (192.168.1.202) dans l'installation actuelle.
+# Si vous mettez le coordinateur sur un autre PC, changez UNIQUEMENT cette ligne.
+coordinateur = http://192.168.100.34/appsserver/
+
+# ---------------------------------------------------------------------------
+# 2) PC DES JEUX
+#    La clé est l'identifiant de la machine (celui de l'administration).
+#    La valeur est son adresse IP fixe sur le réseau local.
+# ---------------------------------------------------------------------------
+basket   = 192.168.100.34
+connect4 = 192.168.1.200
+voltrush = 192.168.1.205
+
+# ---------------------------------------------------------------------------
+# 3) FACULTATIF
+# ---------------------------------------------------------------------------
+# Mode de collecte des statistiques : hybride (recommandé), central ou local
+# mode = hybride
+
+# Port du jeu sur une machine particulière, si elle n'utilise pas 3000 :
+# basket.port = 3000

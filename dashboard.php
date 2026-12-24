@@ -80,11 +80,14 @@ try {
     $central = [];
 }
 
-$todayTotal = (int) ($rep['presets']['today']['total'] ?? 0);
+$todayTotal   = (int) ($rep['presets']['today']['total'] ?? 0);
+$todayPlayers = (int) ($rep['presets']['today']['players'] ?? 0);
+$weekPlayers  = (int) ($rep['presets']['week']['players'] ?? 0);
 $weekTotal  = (int) ($rep['presets']['week']['total'] ?? 0);
 $monthTotal = (int) ($rep['presets']['month']['total'] ?? 0);
 $allTotal   = (int) ($rep['allTime'] ?? 0);
 $todayByMachine = (array) ($rep['presets']['today']['byMachine'] ?? []);
+$todayPlayersByMachine = (array) ($rep['presets']['today']['playersByMachine'] ?? []);
 
 /* Dernières parties de ce poste (les autres machines gardent les leurs) */
 $localRecent = [];
@@ -156,12 +159,12 @@ amz_page_start('Tableau de bord', 'dashboard.php', 'État du parc, alertes et pa
   <a class="dash-kpi" href="stats.php?preset=today">
     <span class="dash-kpi-label">Parties aujourd'hui</span>
     <span class="dash-kpi-value"><?= $todayTotal ?></span>
-    <span class="dash-kpi-sub"><?= count($todayByMachine) ?> machine(s) utilisée(s)</span>
+    <span class="dash-kpi-sub"><?= $todayPlayers ?> joueur<?= $todayPlayers > 1 ? 's' : '' ?> · <?= count($todayByMachine) ?> machine(s)</span>
   </a>
   <a class="dash-kpi" href="stats.php?preset=week">
     <span class="dash-kpi-label">7 derniers jours</span>
     <span class="dash-kpi-value"><?= $weekTotal ?></span>
-    <span class="dash-kpi-sub">moyenne <?= $weekTotal > 0 ? round($weekTotal / 7, 1) : 0 ?> / jour</span>
+    <span class="dash-kpi-sub"><?= $weekPlayers ?> joueurs · moyenne <?= $weekTotal > 0 ? round($weekTotal / 7, 1) : 0 ?> / jour</span>
   </a>
   <a class="dash-kpi" href="stats.php?preset=month">
     <span class="dash-kpi-label">Ce mois</span>
@@ -217,6 +220,7 @@ amz_page_start('Tableau de bord', 'dashboard.php', 'État du parc, alertes et pa
       $color  = (string) ($m['color'] ?? 'idle');
       $id     = (string) ($m['id'] ?? '');
       $played = (int) ($todayByMachine[$id] ?? 0);
+      $playedPlayers = (int) ($todayPlayersByMachine[$id] ?? 0);
       $portalOn = !empty($m['portal']['reachable']);
       $gameOn   = !empty($m['electron']['reachable']);
   ?>
@@ -244,7 +248,11 @@ amz_page_start('Tableau de bord', 'dashboard.php', 'État du parc, alertes et pa
       <div class="dash-card-stats">
         <div>
           <span class="dash-mini-value"><?= $played ?></span>
-          <span class="dash-mini-label">partie<?= $played > 1 ? 's' : '' ?> aujourd'hui</span>
+          <span class="dash-mini-label">
+            partie<?= $played > 1 ? 's' : '' ?> aujourd'hui<?php
+              $playedPlayers = (int) ($todayPlayersByMachine[$id] ?? 0);
+              if ($playedPlayers > 0): ?> · <?= $playedPlayers ?>&nbsp;joueur<?= $playedPlayers > 1 ? 's' : '' ?><?php endif; ?>
+          </span>
         </div>
         <div class="right">
           <span class="dash-mini-label"><?= !empty($m['lastOkAt']) ? 'vue ' . htmlspecialchars(amz_dash_time((string) $m['lastOkAt'])) : 'jamais vue' ?></span>
@@ -304,6 +312,7 @@ amz_page_start('Tableau de bord', 'dashboard.php', 'État du parc, alertes et pa
       <a href="index.php">⌂ Portail d'accueil</a>
       <a href="stats.php">▦ Statistiques par période</a>
       <a href="admin.php">⚙ Ajouter / modifier une machine</a>
+      <a href="admin.php">↺ Remettre à zéro les compteurs d'une machine</a>
       <a href="api/config-check.php" target="_blank" rel="noopener">✚ Diagnostic technique (JSON)</a>
       <a href="api/stats.php?action=diagnostics" target="_blank" rel="noopener">⇄ Coordinateur &amp; file d'attente</a>
     </div>

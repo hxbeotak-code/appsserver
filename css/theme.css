@@ -407,7 +407,8 @@ body.is-fullscreen .wrap { padding-top: 18px; }
 .admin-list { display: flex; flex-direction: column; gap: 2px; }
 .admin-row {
   display: grid;
-  grid-template-columns: 56px minmax(180px, 2fr) minmax(140px, 1fr) auto;
+  /* vignette · identité · état · compteurs (étape 11) · actions */
+  grid-template-columns: 56px minmax(170px, 1.8fr) minmax(120px, .9fr) minmax(150px, 1.1fr) auto;
   align-items: center;
   gap: 14px;
   padding: 12px 6px;
@@ -443,17 +444,42 @@ input[type="checkbox"] { accent-color: var(--acc); }
 .picker-item:hover { border-color: var(--acc-2); }
 .picker-item.selected { border-color: var(--acc); box-shadow: 0 0 0 1px var(--acc); }
 
+@media (max-width: 1050px) {
+  /* écran moyen : les compteurs passent sous l'état */
+  .admin-row {
+    grid-template-columns: 56px minmax(160px, 2fr) minmax(140px, 1fr) auto;
+    grid-template-areas: "thumb id state actions" "counters counters counters counters";
+    row-gap: 8px;
+  }
+  .admin-thumb { grid-area: thumb; }
+  .admin-id { grid-area: id; }
+  .admin-state { grid-area: state; }
+  .admin-counters { grid-area: counters; }
+  .admin-actions { grid-area: actions; }
+}
+
 @media (max-width: 760px) {
-  .admin-row { grid-template-columns: 46px 1fr; grid-template-areas: "thumb id" "state state" "actions actions"; }
+  .admin-row {
+    grid-template-columns: 46px 1fr;
+    grid-template-areas: "thumb id" "state state" "counters counters" "actions actions";
+  }
   .admin-thumb { grid-area: thumb; width: 46px; height: 46px; }
   .admin-id { grid-area: id; }
   .admin-state { grid-area: state; }
+  .admin-counters { grid-area: counters; }
   .admin-actions { grid-area: actions; justify-content: flex-start; }
 }
 
 /* ==========================================================================
    ÉTAPE 8 — Page statistiques (aucune ressource externe)
    ========================================================================== */
+
+/* Bloc d'information du journal des remises à zéro (étape 11) */
+.resets-meta {
+  display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: baseline;
+  font-size: 12px; color: var(--txt-2); margin: 2px 0 12px;
+}
+.resets-meta strong { color: var(--neon); font-variant-numeric: tabular-nums; }
 
 /* --- Indicateurs -------------------------------------------------------- */
 .stat-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin: 16px 0 20px; }
@@ -750,3 +776,59 @@ a.dash-kpi:hover { border-color: var(--acc); text-decoration: none; }
   .setup-thumb { width: 100%; height: 120px; }
   .btn-launch { width: 100%; text-align: center; }
 }
+
+/* ==========================================================================
+   ÉTAPE 11 — Compteurs par machine dans l'administration
+   ========================================================================== */
+.admin-counters { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.admin-counters .small { line-height: 1.35; }
+.admin-counters strong { color: var(--neon); font-variant-numeric: tabular-nums; }
+
+.admin-reset-link {
+  font-size: 11.5px; color: var(--txt-3); text-decoration: none;
+  border-bottom: 1px dashed var(--line); padding-bottom: 1px; align-self: flex-start;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.admin-reset-link:hover { color: var(--neon); border-bottom-color: var(--neon); }
+
+/* Vue dédiée de remise à zéro (la confirmation a besoin de place) */
+.reset-card { border-color: rgba(255, 92, 0, .35); margin-bottom: 16px; }
+.reset-card h2 { color: var(--neon); }
+.reset-summary { font-size: 13px; color: var(--txt-2); margin: 6px 0 12px; }
+.reset-summary strong { color: var(--neon); font-variant-numeric: tabular-nums; }
+.admin-reset-form {
+  display: flex; flex-direction: column; gap: 10px; padding: 14px;
+  border: 1px solid rgba(255, 92, 0, .35); border-radius: var(--radius-sm);
+  background: rgba(255, 92, 0, .05); max-width: 520px;
+}
+.admin-reset-form .hint { font-size: 11.5px; color: var(--txt-3); margin: 0; }
+.admin-reset-form .field { font-size: 11px; }
+.admin-reset-form input[type="text"], .admin-reset-form input[type="password"] { padding: 8px 10px; font-size: 13px; }
+.admin-reset-form button { align-self: flex-start; padding: 8px 14px; font-size: 12.5px; }
+.check-inline { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; color: var(--txt-2); text-transform: none; letter-spacing: 0; }
+
+@media (max-width: 760px) {
+  .admin-reset-form { max-width: 100%; }
+  .reset-card .spread { flex-direction: column; align-items: flex-start; gap: 10px; }
+}
+
+/* ==========================================================================
+   ÉTAPE 12 — Adresses du parc (config/adresses.txt)
+   ========================================================================== */
+.address-card h2 { margin: 0; }
+.address-card { border-color: rgba(124, 157, 255, .28); }
+
+/* Champ en lecture seule : même allure qu'un label de formulaire */
+.field-readonly {
+  display: flex; flex-direction: column; gap: 6px;
+  font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--txt-3);
+}
+.field-readonly .hint { text-transform: none; letter-spacing: 0; }
+
+/* Valeur d'adresse en lecture seule (remplace l'ancien champ de saisie) */
+.address-value {
+  display: inline-block; padding: 8px 10px; margin-top: 6px;
+  background: var(--bg-2); border: 1px dashed var(--line); border-radius: 8px;
+  color: var(--txt); font-size: 13.5px; letter-spacing: .02em; text-transform: none;
+}
+.address-value.muted { color: var(--txt-3); }

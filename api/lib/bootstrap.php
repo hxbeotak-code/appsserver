@@ -8,6 +8,7 @@ declare(strict_types=1);
 define('AMZ_VERSION', '3.0.0');
 define('AMZ_ROOT', dirname(__DIR__, 2));          // racine du dossier appsserver
 define('AMZ_DATA', AMZ_ROOT . '/data');
+define('AMZ_CONFIG', AMZ_ROOT . '/config');        // adresses du parc (adresses.txt)
 define('AMZ_TIMEZONE', 'Africa/Porto-Novo');
 
 date_default_timezone_set(AMZ_TIMEZONE);
@@ -15,6 +16,7 @@ date_default_timezone_set(AMZ_TIMEZONE);
 require_once __DIR__ . '/http.php';
 require_once __DIR__ . '/store.php';
 require_once __DIR__ . '/auth.php';
+require_once __DIR__ . '/addresses.php';
 require_once __DIR__ . '/registry_model.php';
 
 // Les erreurs PHP ne doivent jamais casser le JSON renvoyé au client.

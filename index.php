@@ -99,7 +99,7 @@ amz_page_start('', 'index.php', '');
   <div class="hero-meta">
     <span><strong><?= $enabled ?></strong> machine<?= $enabled > 1 ? 's' : '' ?> active<?= $enabled > 1 ? 's' : '' ?></span>
     <span class="sep">·</span>
-    <span><strong><?= (int) $quick['today'] ?></strong> partie<?= (int) $quick['today'] > 1 ? 's' : '' ?> lancée<?= (int) $quick['today'] > 1 ? 's' : '' ?> aujourd'hui</span>
+    <span><strong><?= (int) $quick['today'] ?></strong> partie<?= (int) $quick['today'] > 1 ? 's' : '' ?> aujourd'hui · <strong><?= (int) ($quick['todayPlayers'] ?? 0) ?></strong> joueur<?= (int) ($quick['todayPlayers'] ?? 0) > 1 ? 's' : '' ?></span>
     <span class="sep">·</span>
     <span><strong><?= (int) $quick['total'] ?></strong> au total</span>
     <span class="sep">·</span>

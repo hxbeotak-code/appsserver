@@ -157,17 +157,19 @@ if ($byWeek) {
         $ts = strtotime((string) $point['date']);
         $key = date('o-\WW', $ts ?: time());
         if (!isset($bars[$key])) {
-            $bars[$key] = ['date' => (string) $point['date'], 'label' => 'sem. ' . date('W', $ts ?: time()), 'total' => 0];
+            $bars[$key] = ['date' => (string) $point['date'], 'label' => 'sem. ' . date('W', $ts ?: time()), 'total' => 0, 'players' => 0];
         }
         $bars[$key]['total'] += (int) $point['total'];
+        $bars[$key]['players'] += (int) ($point['players'] ?? 0);
     }
     $bars = array_values($bars);
 } else {
     foreach ($series as $point) {
         $bars[] = [
-            'date'  => (string) $point['date'],
-            'label' => amz_stat_label_day((string) $point['date']),
-            'total' => (int) $point['total'],
+            'date'    => (string) $point['date'],
+            'label'   => amz_stat_label_day((string) $point['date']),
+            'total'   => (int) $point['total'],
+            'players' => (int) ($point['players'] ?? 0),
         ];
     }
 }
@@ -222,7 +224,8 @@ amz_page_start('Statistiques', 'stats.php', 'Parties réellement lancées sur le
       <span class="stat-kpi-icon"><?= htmlspecialchars($meta['icon']) ?></span>
       <span class="stat-kpi-value"><?= $t ?></span>
       <span class="stat-kpi-label"><?= htmlspecialchars($meta['label']) ?></span>
-      <span class="stat-kpi-sub"><?= $key === 'all'
+      <span class="stat-kpi-sub"><?= (int) ($p['players'] ?? 0) ?> joueur<?= (int) ($p['players'] ?? 0) > 1 ? 's' : '' ?></span>
+      <span class="stat-kpi-sub muted"><?= $key === 'all'
           ? 'depuis la remise à zéro'
           : htmlspecialchars(amz_stat_label_day((string) $p['from']) . ' → ' . amz_stat_label_day((string) $p['to'])) ?></span>
     </a>
@@ -254,7 +257,11 @@ amz_page_start('Statistiques', 'stats.php', 'Parties réellement lancées sur le
   <div class="stat-actions">
     <a class="btn ghost" href="api/stats.php?action=export&amp;format=csv&amp;from=<?= urlencode($from) ?>&amp;to=<?= urlencode($to) ?>">⭳ Export CSV (Excel)</a>
     <a class="btn ghost" href="api/stats.php?action=export&amp;format=json&amp;from=<?= urlencode($from) ?>&amp;to=<?= urlencode($to) ?>">⭳ Export JSON</a>
-    <span class="stat-range-total"><?= $totalRange ?> partie<?= $totalRange > 1 ? 's' : '' ?> sur la période</span>
+    <span class="stat-range-total">
+      <?= $totalRange ?> partie<?= $totalRange > 1 ? 's' : '' ?> ·
+      <strong><?= (int) ($report['players'] ?? 0) ?></strong> joueur<?= (int) ($report['players'] ?? 0) > 1 ? 's' : '' ?>
+      · <?= number_format((float) ($report['avgPlayers'] ?? 0), 2, ',', ' ') ?> joueur(s)/partie
+    </span>
   </div>
 </div>
 
@@ -270,7 +277,7 @@ amz_page_start('Statistiques', 'stats.php', 'Parties réellement lancées sur le
     <?php else: ?>
       <div class="bars">
         <?php foreach ($bars as $b): $h = (int) round(100 * (int) $b['total'] / $maxBar); ?>
-          <div class="bar-col" title="<?= htmlspecialchars($b['label'] . ' : ' . (int) $b['total'] . ' partie(s)') ?>">
+          <div class="bar-col" title="<?= htmlspecialchars($b['label'] . ' : ' . (int) $b['total'] . ' partie(s) · ' . (int) ($b['players'] ?? 0) . ' joueur(s)') ?>">
             <span class="bar-val"><?= (int) $b['total'] > 0 ? (int) $b['total'] : '' ?></span>
             <div class="bar-track"><div class="bar-fill" style="height:<?= max(2, $h) ?>%"></div></div>
             <span class="bar-label"><?= htmlspecialchars($b['label']) ?></span>
@@ -290,7 +297,7 @@ amz_page_start('Statistiques', 'stats.php', 'Parties réellement lancées sur le
     <?php else: ?>
       <div class="hours">
         <?php for ($h = 0; $h < 24; $h++): $v = (int) ($hours[$h] ?? 0); $pct = (int) round(100 * $v / $maxHour); ?>
-          <div class="hour-col" title="<?= sprintf('%02d h', $h) ?> : <?= $v ?> partie(s)">
+          <div class="hour-col" title="<?= sprintf('%02d h', $h) ?> : <?= $v ?> partie(s) · <?= (int) ($report['hoursPlayers'][$h] ?? 0) ?> joueur(s)">
             <div class="hour-track"><div class="hour-fill<?= $v === 0 ? ' is-empty' : '' ?>" style="height:<?= max(2, $pct) ?>%"></div></div>
             <span class="hour-label"><?= $h % 3 === 0 ? $h : '' ?></span>
           </div>
@@ -315,7 +322,7 @@ amz_page_start('Statistiques', 'stats.php', 'Parties réellement lancées sur le
   <?php else: ?>
     <table class="stat-table">
       <thead>
-        <tr><th>Machine</th><th class="num">Parties</th><th>Part du total</th></tr>
+        <tr><th>Machine</th><th class="num">Parties</th><th class="num">Joueurs</th><th class="num">Joueurs / partie</th><th>Part du total</th></tr>
       </thead>
       <tbody>
       <?php foreach ((array) $report['machines'] as $row):
@@ -336,6 +343,8 @@ amz_page_start('Statistiques', 'stats.php', 'Parties réellement lancées sur le
             </span>
           </td>
           <td class="num"><strong><?= $count ?></strong></td>
+          <td class="num"><strong><?= (int) ($row['players'] ?? 0) ?></strong></td>
+          <td class="num small"><?= number_format((float) ($row['avgPlayers'] ?? 0), 2, ',', ' ') ?></td>
           <td>
             <span class="stat-bar"><span style="width:<?= max(2, $pct) ?>%;background:<?= htmlspecialchars($meta['color']) ?>"></span></span>
             <span class="muted small"><?= amz_stat_pct($count, $totalRange) ?></span>
@@ -344,7 +353,13 @@ amz_page_start('Statistiques', 'stats.php', 'Parties réellement lancées sur le
       <?php endforeach; ?>
       </tbody>
       <tfoot>
-        <tr><th>Total période</th><th class="num"><?= $totalRange ?></th><th></th></tr>
+        <tr>
+          <th>Total période</th>
+          <th class="num"><?= $totalRange ?></th>
+          <th class="num"><?= (int) ($report['players'] ?? 0) ?></th>
+          <th class="num"><?= number_format((float) ($report['avgPlayers'] ?? 0), 2, ',', ' ') ?></th>
+          <th></th>
+        </tr>
       </tfoot>
     </table>
   <?php endif; ?>
@@ -388,20 +403,23 @@ amz_page_start('Statistiques', 'stats.php', 'Parties réellement lancées sur le
       <h2>Remises à zéro</h2>
       <span class="section-kicker">journal conservé</span>
     </div>
-    <p class="section-note">
-      Origine actuelle des compteurs : <strong><?= htmlspecialchars(amz_stat_fr_datetime($report['resetAt'] ?? null)) ?></strong><br>
-      Total cumulé depuis l'installation : <strong><?= (int) ($report['eventsCount'] ?? 0) ?></strong> partie(s) dans l'historique.
-    </p>
+    <div class="resets-meta">
+      <span><strong><?= (int) ($report['allTime'] ?? 0) ?></strong> partie(s) · <strong><?= (int) ($report['allPlayers'] ?? 0) ?></strong> joueur(s) comptés depuis l'origine</span>
+      <span class="muted">origine des compteurs : <?= htmlspecialchars(amz_stat_fr_datetime($report['resetAt'] ?? null)) ?></span>
+    </div>
     <?php if (empty($report['resets'])): ?>
       <p class="section-note">Aucune réinitialisation depuis l'installation.</p>
     <?php else: ?>
       <table class="stat-table compact">
-        <thead><tr><th>Quand</th><th class="num">Total avant</th><th>Note</th></tr></thead>
+        <thead><tr><th>Quand</th><th>Portée</th><th class="num">Total avant</th><th>Note</th></tr></thead>
         <tbody>
         <?php foreach ((array) $report['resets'] as $r): ?>
           <tr>
             <td class="mono small"><?= htmlspecialchars(amz_stat_fr_datetime((string) ($r['at'] ?? ''))) ?></td>
-            <td class="num"><?= (int) ($r['totalAtReset'] ?? 0) ?></td>
+            <td class="small"><?= ($r['scope'] ?? 'global') === 'machine'
+                ? 'machine : ' . htmlspecialchars((string) ($r['machineName'] ?? $r['machineId'] ?? '?'))
+                : 'tout le parc' ?></td>
+            <td class="num"><?= (int) ($r['totalAtReset'] ?? 0) ?><?= ($r['scope'] ?? 'global') === 'machine' && isset($r['playersAtReset']) ? '<br><span class="muted small">' . (int) $r['playersAtReset'] . ' joueur(s)</span>' : '' ?></td>
             <td class="small"><?= ($r['note'] ?? '') !== '' ? htmlspecialchars((string) $r['note']) : '<span class="muted">—</span>' ?></td>
           </tr>
         <?php endforeach; ?>

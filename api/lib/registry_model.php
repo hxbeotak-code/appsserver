@@ -11,7 +11,9 @@ const AMZ_REGISTRY_FILE = 'machines.json';
 const AMZ_REGISTRY_DEFAULT = [
     'version'   => 3,
     'updatedAt' => null,
-    'central'   => ['baseUrl' => 'http://192.168.1.202/appsserver/', 'mode' => 'hybrid'],
+    /* L'URL du coordinateur n'est plus écrite ici : elle vient de
+       config/adresses.txt (voir api/lib/addresses.php). */
+    'central'   => ['baseUrl' => '', 'mode' => 'hybrid'],
     'settings'  => [
         'monitorIntervalMs' => 10000,
         'healthTimeoutMs'   => 2500,
@@ -35,11 +37,20 @@ function amz_registry_load(): array
     if (!is_array($data['machines'])) {
         $data['machines'] = [];
     }
-    return $data;
+
+    /* Adresse du coordinateur : fichier d'adresses, sinon ce PC lui-même. */
+    if (trim((string) ($data['central']['baseUrl'] ?? '')) === '') {
+        $cfg = amz_addresses();
+        $data['central']['baseUrl'] = $cfg['central'] ?? amz_server_base();
+    }
+
+    /* Les adresses du fichier config/adresses.txt gagnent toujours. */
+    return amz_addresses_apply($data);
 }
 
 function amz_registry_save(array $data): array
 {
+    unset($data['_addresses']);                 // jamais écrit dans le fichier
     $data['version']   = 3;
     $data['updatedAt'] = date('c');
     $data['machines']  = array_values($data['machines']);
@@ -176,11 +187,22 @@ function amz_machine_normalize(array $input, array $registry, ?string $existingI
         $errors['id'] = "L'identifiant « $id » existe déjà";
     }
 
-    $ip = trim((string) ($input['ip'] ?? ''));
+    /* L'adresse IP ne se saisit plus : elle est lue dans config/adresses.txt
+       (une ligne « identifiant = adresse »). Voir docs/ADRESSES-IP.md. */
+    $declared = amz_address_config_for($id);
+    if ($declared !== null) {
+        $ip = (string) $declared['ip'];
+    } elseif ($existingId !== null) {
+        $index = amz_machine_index($registry, $existingId);
+        $ip = trim((string) ($registry['machines'][$index]['ip'] ?? ''));   // on garde l'adresse connue
+    } else {
+        $ip = '';
+    }
+
     $ipClean = preg_replace('#^https?://#i', '', $ip) ?? '';
     $ipClean = rtrim(explode('/', $ipClean)[0], '/');
     if ($ipClean === '') {
-        $errors['ip'] = "L'adresse IP est obligatoire";
+        $errors['ip'] = 'Adresse absente : ajoutez la ligne « ' . $id . ' = 192.168.1.xxx » dans config/adresses.txt';
     } elseif (preg_match('/^[0-9.]+$/', $ipClean)) {
         // uniquement des chiffres et des points : ce doit être une IPv4 valide
         if (filter_var($ipClean, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false) {
