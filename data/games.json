@@ -1,0 +1,235 @@
+{
+    "version": 3,
+    "counting": {
+        "rule": "electron_http_200_202",
+        "accepted": [
+            200,
+            202
+        ],
+        "label": "Partie comptée = configuration acceptée par l'application de jeu (HTTP 200 ou 202).",
+        "updatedAt": "2026-12-06T18:58:41+01:00"
+    },
+    "resetAt": "2026-12-06T18:58:41+01:00",
+    "lastEventAt": "2026-12-08T23:23:43+01:00",
+    "totals": {
+        "all": 10,
+        "byMachine": {
+            "basket": 10
+        }
+    },
+    "periods": {
+        "2026-12-06": {
+            "total": 5,
+            "byMachine": {
+                "basket": 5
+            },
+            "byHour": {
+                "18": 1,
+                "19": 1,
+                "22": 2,
+                "23": 1
+            }
+        },
+        "2026-12-08": {
+            "total": 5,
+            "byMachine": {
+                "basket": 5
+            },
+            "byHour": {
+                "5": 2,
+                "6": 1,
+                "22": 1,
+                "23": 1
+            }
+        }
+    },
+    "events": [
+        {
+            "id": "evt_20261206_185841_f51e61e1",
+            "machineId": "basket",
+            "gameId": "basket",
+            "gameTitle": "arcade basket",
+            "name": "ARCADE BASKET",
+            "ip": "192.168.1.202",
+            "httpCode": 200,
+            "latencyMs": 30,
+            "players": 2,
+            "duration": 15,
+            "at": "2026-12-06T18:58:41+01:00",
+            "source": "192.168.1.112",
+            "payloadHash": "1b6ee49d6ffda42728febc56d586d48314db8b55b6a2cc50f24799a2cac71b2e",
+            "counted": true
+        },
+        {
+            "id": "evt_20261206_190640_a5e56fa3",
+            "machineId": "basket",
+            "gameId": "basket",
+            "gameTitle": "arcade basket",
+            "name": "ARCADE BASKET",
+            "ip": "192.168.1.202",
+            "httpCode": 200,
+            "latencyMs": 39,
+            "players": 3,
+            "duration": 30,
+            "at": "2026-12-06T19:06:40+01:00",
+            "source": "192.168.1.112",
+            "payloadHash": "886c57655762a157a710e1a0c32de8df4be209ba9062d88a1854751c4222f3f2",
+            "counted": true
+        },
+        {
+            "id": "evt_20261206_223610_bcee7d7b",
+            "machineId": "basket",
+            "gameId": "basket",
+            "gameTitle": "arcade basket",
+            "name": "ARCADE BASKET",
+            "ip": "192.168.1.202",
+            "httpCode": 200,
+            "latencyMs": 34,
+            "players": 2,
+            "duration": 15,
+            "at": "2026-12-06T22:36:10+01:00",
+            "source": "192.168.1.112",
+            "payloadHash": "72942e71bfc218d5eab4c5b5a0d1de893988d4256269d0ef1bcf7dbb33e90731",
+            "counted": true
+        },
+        {
+            "id": "evt_20261206_224308_25b39d31",
+            "machineId": "basket",
+            "gameId": "basket",
+            "gameTitle": "arcade basket",
+            "name": "ARCADE BASKET",
+            "ip": "192.168.1.202",
+            "httpCode": 200,
+            "latencyMs": 37,
+            "players": 3,
+            "duration": 60,
+            "at": "2026-12-06T22:43:08+01:00",
+            "source": "192.168.1.112",
+            "payloadHash": "ac53120a08c2f51c03f6e8a55d96d31693e0c3572bee351f7fa4fa53b367c7ef",
+            "counted": true
+        },
+        {
+            "id": "evt_20261206_235357_d7114806",
+            "machineId": "basket",
+            "gameId": "basket",
+            "gameTitle": "arcade basket",
+            "name": "ARCADE BASKET",
+            "ip": "192.168.1.202",
+            "httpCode": 200,
+            "latencyMs": 26,
+            "players": 1,
+            "duration": 30,
+            "at": "2026-12-06T23:53:57+01:00",
+            "source": "192.168.1.112",
+            "payloadHash": "8c2f0c9967884ac7b3c15944fcd60838957cfd1292018b119dd69b1820b70796",
+            "counted": true
+        },
+        {
+            "id": "evt_20261208_053847_e39cb4",
+            "machineId": "basket",
+            "gameId": "basket",
+            "gameTitle": "arcade basket",
+            "name": "ARCADE BASKET",
+            "ip": "192.168.1.202",
+            "httpCode": 200,
+            "latencyMs": 31,
+            "players": 2,
+            "duration": 30,
+            "at": "2026-12-08T05:39:50+01:00",
+            "source": "192.168.1.221",
+            "payloadHash": "39c6a4cc9283ef3341127619846e0922228de6c4e34e9f771716f8543828465c",
+            "counted": true
+        },
+        {
+            "id": "evt_20261208_054221_1c047663",
+            "machineId": "basket",
+            "gameId": "basket",
+            "gameTitle": "arcade basket",
+            "name": "ARCADE BASKET",
+            "ip": "192.168.1.202",
+            "httpCode": 200,
+            "latencyMs": 29,
+            "players": 2,
+            "duration": 30,
+            "at": "2026-12-08T05:42:21+01:00",
+            "source": "192.168.1.221",
+            "payloadHash": "3d134b8bfecdc6fe9f9923d4c4b91b22a85fd3ae1e66052d21d2b3d9ab96b7bf",
+            "counted": true
+        },
+        {
+            "id": "evt_20261208_060608_e6a28f56",
+            "machineId": "basket",
+            "gameId": "basket",
+            "gameTitle": "arcade basket",
+            "name": "ARCADE BASKET",
+            "ip": "192.168.1.202",
+            "httpCode": 200,
+            "latencyMs": 31,
+            "players": 3,
+            "duration": 30,
+            "at": "2026-12-08T06:06:08+01:00",
+            "source": "192.168.1.221",
+            "payloadHash": "e837363deb1a755fe50713c2947b0212134373922331c31d8dd4b59afaf638cc",
+            "counted": true
+        },
+        {
+            "id": "evt_20261208_221016_301c76c3",
+            "machineId": "basket",
+            "gameId": "basket",
+            "gameTitle": "arcade basket",
+            "name": "ARCADE BASKET",
+            "ip": "192.168.1.202",
+            "httpCode": 200,
+            "latencyMs": 29,
+            "players": 2,
+            "duration": 15,
+            "at": "2026-12-08T22:10:16+01:00",
+            "source": "192.168.1.197",
+            "payloadHash": "b6d3c4e7c4f8aad8d385524d0b4dc974a497301b571d8414f4af670feb8f001b",
+            "counted": true
+        },
+        {
+            "id": "evt_20261208_232343_8dc056b3",
+            "machineId": "basket",
+            "gameId": "basket",
+            "gameTitle": "arcade basket",
+            "name": "ARCADE BASKET",
+            "ip": "192.168.1.202",
+            "httpCode": 200,
+            "latencyMs": 32,
+            "players": 2,
+            "duration": 15,
+            "at": "2026-12-08T23:23:43+01:00",
+            "source": "192.168.1.197",
+            "payloadHash": "b6d3c4e7c4f8aad8d385524d0b4dc974a497301b571d8414f4af670feb8f001b",
+            "counted": true
+        }
+    ],
+    "attempts": [
+        {
+            "eventId": "evt_20261208_231604_28e2977f",
+            "machineId": "basket",
+            "gameId": "basket",
+            "ip": "192.168.1.202",
+            "httpCode": 0,
+            "latencyMs": 2046,
+            "error": "Failed to connect to 192.168.1.202 port 3000 after 2045 ms: Couldn't connect to server",
+            "body": "",
+            "at": "2026-12-08T23:16:04+01:00",
+            "counted": false
+        }
+    ],
+    "seenEventIds": [
+        "evt_20261206_185841_f51e61e1",
+        "evt_20261206_190640_a5e56fa3",
+        "evt_20261206_223610_bcee7d7b",
+        "evt_20261206_224308_25b39d31",
+        "evt_20261206_235357_d7114806",
+        "evt_20261208_053847_e39cb4",
+        "evt_20261208_054221_1c047663",
+        "evt_20261208_060608_e6a28f56",
+        "evt_20261208_221016_301c76c3",
+        "evt_20261208_232343_8dc056b3"
+    ],
+    "resets": []
+}

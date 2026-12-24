@@ -1,0 +1,187 @@
+{
+    "version": 3,
+    "updatedAt": "2026-12-06T17:18:42+01:00",
+    "central": {
+        "baseUrl": "http://192.168.1.202/appsserver/",
+        "mode": "hybrid"
+    },
+    "settings": {
+        "monitorIntervalMs": 10000,
+        "healthTimeoutMs": 2500,
+        "launchTimeoutMs": 5000,
+        "electronPort": 3000,
+        "healthPath": "/health",
+        "launchPath": "/api/data",
+        "allowPublicOrigins": false
+    },
+    "counters": {
+        "rule": "electron_http_200_202",
+        "label": "Une partie est comptée quand l'application de jeu (Electron) accepte la configuration et répond 200 ou 202.",
+        "ignoreResponses": [
+            301,
+            302,
+            400,
+            401,
+            403,
+            404,
+            500,
+            502,
+            503,
+            504
+        ],
+        "updatedAt": "2026-12-04T18:00:00+01:00"
+    },
+    "machines": [
+        {
+            "id": "connect4",
+            "name": "ARCADE CONNECT 4",
+            "shortName": "Connect 4",
+            "gameTitle": "arcade connect4",
+            "description": "Puissance 4 arcade — duel 1 contre 1 ou contre l'ordinateur.",
+            "ip": "192.168.1.200",
+            "appPath": "/appsserver/",
+            "launchPath": "/api/data",
+            "electronPort": 3000,
+            "healthPath": "/health",
+            "image": "assets/images/web/connectf00-card.jpg",
+            "imageOriginal": "assets/images/connectf00.png",
+            "color": "#2ee6a8",
+            "enabled": true,
+            "order": 1,
+            "gameId": "connect4",
+            "webPort": 80,
+            "maxPlayers": 4,
+            "durations": [
+                {
+                    "value": 10,
+                    "label": "10 min"
+                },
+                {
+                    "value": 15,
+                    "label": "15 min"
+                },
+                {
+                    "value": 25,
+                    "label": "25 min"
+                }
+            ],
+            "durationOptional": false,
+            "durationUnit": "min",
+            "repoUrl": "",
+            "aliases": []
+        },
+        {
+            "id": "basket",
+            "name": "ARCADE BASKET",
+            "shortName": "Basket",
+            "gameTitle": "arcade basket",
+            "description": "Crazyshoot — basket arcade temps réel.",
+            "ip": "192.168.1.202",
+            "appPath": "/appsserver/",
+            "launchPath": "/api/data",
+            "electronPort": 3000,
+            "healthPath": "/health",
+            "image": "assets/images/web/basket00-card.jpg",
+            "imageOriginal": "assets/images/basket00.jpg",
+            "color": "#ff8a3d",
+            "enabled": true,
+            "order": 2,
+            "gameId": "basket",
+            "webPort": 80,
+            "maxPlayers": 4,
+            "durations": [
+                {
+                    "value": 15,
+                    "label": "15 s / tour"
+                },
+                {
+                    "value": 30,
+                    "label": "30 s / tour"
+                },
+                {
+                    "value": 60,
+                    "label": "60 s / tour"
+                }
+            ],
+            "durationOptional": false,
+            "durationUnit": "s/tour",
+            "repoUrl": "https://github.com/hxbeotak-code/crazyshoot",
+            "aliases": [
+                "crazyshoot"
+            ]
+        },
+        {
+            "id": "voltrush",
+            "name": "VOLTRUSH",
+            "shortName": "VoltRush",
+            "gameTitle": "arcade voltrush",
+            "description": "Loyinlé — jeu d'adresse : parcourir le fil de cuivre sans le toucher.",
+            "ip": "192.168.1.205",
+            "appPath": "/appsserver/",
+            "launchPath": "/api/data",
+            "electronPort": 3000,
+            "healthPath": "/health",
+            "image": "assets/images/web/loyinle01-card.jpg",
+            "imageOriginal": "assets/images/loyinle01.webp",
+            "color": "#7c9dff",
+            "enabled": true,
+            "order": 3,
+            "gameId": "voltrush",
+            "webPort": 80,
+            "maxPlayers": 2,
+            "durations": [
+                {
+                    "value": 3,
+                    "label": "3 min"
+                },
+                {
+                    "value": 5,
+                    "label": "5 min"
+                },
+                {
+                    "value": 10,
+                    "label": "10 min"
+                }
+            ],
+            "durationOptional": false,
+            "durationUnit": "min",
+            "repoUrl": "https://github.com/hxbeotak-code/voltrushdual",
+            "aliases": [
+                "loyinle",
+                "arcade loyinle"
+            ]
+        }
+    ],
+    "imageLibrary": [
+        {
+            "file": "assets/images/web/connectf00-card.jpg",
+            "label": "Connect 4 — machine (carré)",
+            "machine": "connect4"
+        },
+        {
+            "file": "assets/images/web/Connectfour01-card.jpg",
+            "label": "Connect 4 — cabine complète",
+            "machine": "connect4"
+        },
+        {
+            "file": "assets/images/web/basket00-card.jpg",
+            "label": "Basket — logo",
+            "machine": "basket"
+        },
+        {
+            "file": "assets/images/web/basket02-card.jpg",
+            "label": "Basket — logo alternatif",
+            "machine": "basket"
+        },
+        {
+            "file": "assets/images/web/loyinle01-card.jpg",
+            "label": "Loyinle — machine réelle",
+            "machine": "loyinle"
+        },
+        {
+            "file": "assets/images/web/loyinle00-card.jpg",
+            "label": "Loyinle — buzz wire (stock)",
+            "machine": "loyinle"
+        }
+    ]
+}

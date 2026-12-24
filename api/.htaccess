@@ -1,0 +1,3 @@
+# L'API ne doit servir que du JSON : pas de listing de dossier
+Options -Indexes
+DirectoryIndex disabled

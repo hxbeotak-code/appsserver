@@ -1,0 +1,567 @@
+<?php
+/**
+ * admin.php — ADMINISTRATION DU PARC (étape 6)
+ *
+ * Tout se fait depuis le navigateur, sans jamais toucher à un fichier :
+ * ajouter, modifier (dont l'IP), désactiver, supprimer, réordonner une machine,
+ * régler la supervision, changer le mot de passe, exporter le registre.
+ *
+ * Deux principes :
+ *   - les formulaires sont de vrais formulaires HTML (marche sans JavaScript) ;
+ *   - après chaque action : redirection (POST → redirect → GET), donc un
+ *     rafraîchissement de page ne rejoue jamais une modification.
+ */
+declare(strict_types=1);
+require_once __DIR__ . '/partials/layout.php';
+require_once __DIR__ . '/api/lib/launch_service.php';
+require_once __DIR__ . '/api/lib/health.php';
+
+/* ------------------------------------------------------------------ */
+/* Accès réservé                                                       */
+/* ------------------------------------------------------------------ */
+if (!amz_auth_is_admin()) {
+    header('Location: login.php?redirect=admin.php');
+    exit;
+}
+
+$registry = amz_registry_load();
+$action   = (string) ($_POST['action'] ?? amz_q('action') ?? '');
+$errors   = [];
+$notice   = null;
+$noticeType = 'ok';
+
+/* ------------------------------------------------------------------ */
+/* Export du registre                                                  */
+/* ------------------------------------------------------------------ */
+if (amz_q('export') !== null) {
+    header('Content-Type: application/json; charset=utf-8');
+    header('Content-Disposition: attachment; filename="machines-' . date('Ymd-His') . '.json"');
+    echo json_encode(amz_registry_public($registry), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+/* ------------------------------------------------------------------ */
+/* Actions POST                                                        */
+/* ------------------------------------------------------------------ */
+if (amz_method() === 'POST') {
+    try {
+        switch ($action) {
+
+            /* ---------- Ajout / modification ---------- */
+            case 'save': {
+                $input    = $_POST;
+                $editId   = trim((string) ($_POST['originalId'] ?? ''));
+                $existing = $editId !== '' ? amz_machine_index($registry, $editId) : null;
+
+                $base = $existing !== null ? $registry['machines'][$existing] : [];
+                $merged = array_merge($base, $input);
+                $merged['enabled'] = isset($_POST['enabled']);
+                $merged['order']   = (int) ($_POST['order'] ?? 99);
+
+                $result = amz_machine_normalize($merged, $registry, $existing !== null ? $editId : null);
+                if ($result['errors'] !== []) {
+                    $errors = $result['errors'];
+                    $notice = 'Formulaire incomplet : corrigez les champs signalés.';
+                    $noticeType = 'err';
+                    break;                                   // on réaffiche le formulaire
+                }
+
+                if ($existing !== null) {
+                    // l'identifiant peut changer : on remplace la fiche au même rang
+                    $registry['machines'][$existing] = $result['machine'];
+                    $msg = 'Machine « ' . $result['machine']['name'] . ' » mise à jour';
+                } else {
+                    $registry['machines'][] = $result['machine'];
+                    $msg = 'Machine « ' . $result['machine']['name'] . ' » ajoutée au parc';
+                }
+                amz_registry_save($registry);
+
+                // Invalide le cache de supervision : l'état sera recalculé aussitôt
+                @unlink(JsonStore::path(AMZ_HEALTH_CACHE));
+
+                header('Location: admin.php?ok=' . rawurlencode($msg));
+                exit;
+            }
+
+            /* ---------- Suppression ---------- */
+            case 'delete': {
+                $id = trim((string) ($_POST['id'] ?? ''));
+                $index = amz_machine_index($registry, $id);
+                if ($index === null) {
+                    throw new RuntimeException('Machine introuvable : ' . $id);
+                }
+                $removed = $registry['machines'][$index];
+                $log = JsonStore::read('deleted-machines.json', []);
+                $log[] = ['machine' => $removed, 'deletedAt' => date('c'), 'by' => $_SERVER['REMOTE_ADDR'] ?? '?'];
+                JsonStore::write('deleted-machines.json', array_slice($log, -200));
+
+                array_splice($registry['machines'], $index, 1);
+                amz_registry_save($registry);
+                @unlink(JsonStore::path(AMZ_HEALTH_CACHE));
+
+                header('Location: admin.php?ok=' . rawurlencode('Machine « ' . ($removed['name'] ?? $id) . ' » supprimée'));
+                exit;
+            }
+
+            /* ---------- Activation / désactivation ---------- */
+            case 'toggle': {
+                $id = trim((string) ($_POST['id'] ?? ''));
+                $index = amz_machine_index($registry, $id);
+                if ($index === null) {
+                    throw new RuntimeException('Machine introuvable : ' . $id);
+                }
+                $registry['machines'][$index]['enabled'] = empty($registry['machines'][$index]['enabled']);
+                $state = !empty($registry['machines'][$index]['enabled']) ? 'activée' : 'désactivée';
+                amz_registry_save($registry);
+                @unlink(JsonStore::path(AMZ_HEALTH_CACHE));
+
+                header('Location: admin.php?ok=' . rawurlencode(($registry['machines'][$index]['name'] ?? $id) . ' ' . $state));
+                exit;
+            }
+
+            /* ---------- Réglages généraux ---------- */
+            case 'settings': {
+                $s = $_POST['settings'] ?? [];
+                $c = $_POST['central'] ?? [];
+                if (isset($s['monitorIntervalMs'])) {
+                    $registry['settings']['monitorIntervalMs'] = max(3000, min(120000, (int) $s['monitorIntervalMs']));
+                }
+                if (isset($s['healthTimeoutMs'])) {
+                    $registry['settings']['healthTimeoutMs'] = max(500, min(15000, (int) $s['healthTimeoutMs']));
+                }
+                if (isset($s['launchTimeoutMs'])) {
+                    $registry['settings']['launchTimeoutMs'] = max(500, min(20000, (int) $s['launchTimeoutMs']));
+                }
+                if (isset($s['electronPort'])) {
+                    $registry['settings']['electronPort'] = max(1, min(65535, (int) $s['electronPort']));
+                }
+                if (isset($c['baseUrl'])) {
+                    $url = trim((string) $c['baseUrl']);
+                    if ($url !== '' && !preg_match('#^https?://[^\s]+$#i', $url)) {
+                        throw new RuntimeException('URL du coordinateur invalide (ex. http://192.168.1.202/appsserver/)');
+                    }
+                    if ($url !== '' && !str_ends_with($url, '/')) {
+                        $url .= '/';
+                    }
+                    $registry['central']['baseUrl'] = $url;
+                }
+                if (isset($c['mode'])) {
+                    $mode = (string) $c['mode'];
+                    if (!in_array($mode, ['hybrid', 'central', 'local'], true)) {
+                        throw new RuntimeException('Mode inconnu');
+                    }
+                    $registry['central']['mode'] = $mode;
+                }
+                amz_registry_save($registry);
+                @unlink(JsonStore::path(AMZ_HEALTH_CACHE));
+
+                header('Location: admin.php?ok=' . rawurlencode('Réglages enregistrés'));
+                exit;
+            }
+
+            /* ---------- Mot de passe ---------- */
+            case 'password': {
+                $current = (string) ($_POST['current'] ?? '');
+                $new     = (string) ($_POST['new'] ?? '');
+                $confirm = (string) ($_POST['confirm'] ?? '');
+                $auth    = amz_auth_boot();
+                if (!password_verify($current, (string) ($auth['passwordHash'] ?? ''))) {
+                    throw new RuntimeException('Mot de passe actuel incorrect');
+                }
+                if ($new !== $confirm) {
+                    throw new RuntimeException('Les deux saisies du nouveau mot de passe diffèrent');
+                }
+                amz_auth_set_password($new);
+                header('Location: admin.php?ok=' . rawurlencode('Mot de passe modifié'));
+                exit;
+            }
+
+            default:
+                throw new RuntimeException('Action inconnue');
+        }
+    } catch (Throwable $e) {
+        $errors['global'] = $e->getMessage();
+        $notice = $e->getMessage();
+        $noticeType = 'err';
+    }
+}
+
+if (amz_q('ok') !== null) {
+    $notice = (string) amz_q('ok');
+    $noticeType = 'ok';
+}
+
+/* ------------------------------------------------------------------ */
+/* Formulaire : édition ou ajout                                       */
+/* ------------------------------------------------------------------ */
+$editId   = trim((string) (amz_q('edit') ?? $_POST['originalId'] ?? ''));
+$editing  = $editId !== '' ? amz_find_machine($registry, $editId) : null;
+$index    = $editing !== null ? amz_machine_index($registry, (string) $editing['id']) : null;
+
+$defaults = [
+    'id' => '', 'name' => '', 'shortName' => '', 'gameTitle' => '', 'description' => '',
+    'ip' => '', 'webPort' => 80, 'appPath' => '/appsserver/', 'launchPath' => '/api/data',
+    'electronPort' => (int) ($registry['settings']['electronPort'] ?? 3000), 'healthPath' => '/health',
+    'image' => 'assets/images/web/', 'color' => '#2ee6a8', 'enabled' => true,
+    'order' => count($registry['machines']) + 1, 'gameId' => '',
+];
+$form = $defaults;
+if ($editing !== null) {
+    $form = array_merge($form, $editing);
+}
+if ($_POST !== [] && $action === 'save') {
+    $form = array_merge($form, $_POST, ['enabled' => isset($_POST['enabled'])]);
+}
+
+/* Les durées sont stockées en tableau : on les remet au format du champ texte. */
+if (is_array($form['durations'] ?? $form['durationOptions'] ?? null)) {
+    $form['durationOptions'] = implode(', ', array_map(
+        static fn(array $o): string => (int) $o['value'] . ':' . (string) $o['label'],
+        (array) ($form['durations'] ?? $form['durationOptions'])
+    ));
+} elseif (!isset($form['durationOptions'])) {
+    $form['durationOptions'] = '';
+}
+if (is_array($form['aliases'] ?? null)) {
+    $form['aliases'] = implode(', ', $form['aliases']);
+}
+$form['durationOptional'] = !empty($form['durationOptional']) ? '1' : '0';
+
+$formValue = static fn(string $key, mixed $fallback = ''): string
+    => htmlspecialchars((string) ($form[$key] ?? $fallback), ENT_QUOTES);
+$checked = static fn(string $key): string => !empty($form[$key]) ? 'checked' : '';
+
+$imageLibrary = $registry['imageLibrary'] ?? [];
+$health = amz_health_states($registry, ['maxAgeMs' => 5000, 'timeoutMs' => 1200]);
+$healthById = [];
+foreach ($health['machines'] as $hm) {
+    $healthById[$hm['id']] = $hm;
+}
+
+amz_page_start(
+    'Administration du parc',
+    'admin.php',
+    'Ajouter, modifier, désactiver ou supprimer une machine — et changer une adresse IP sans toucher au code.'
+);
+?>
+
+<?php if ($notice !== null): ?>
+  <div class="banner <?= $noticeType === 'ok' ? 'ok' : 'err' ?>" style="margin-bottom:16px">
+    <span class="dot <?= $noticeType === 'ok' ? 'ok' : 'err' ?>"></span>
+    <span><?= htmlspecialchars($notice) ?></span>
+  </div>
+<?php endif; ?>
+
+<?php if (isset($errors['global'])): ?>
+  <div class="banner err" style="margin-bottom:16px">
+    <span class="dot err"></span><span><?= htmlspecialchars($errors['global']) ?></span>
+  </div>
+<?php endif; ?>
+
+<div class="spread" style="margin-bottom:14px">
+  <div class="row">
+    <a class="btn primary" href="admin.php#form-machine">+ Ajouter une machine</a>
+    <a class="btn ghost" href="admin.php?export=1">⭳ Exporter le registre</a>
+    <a class="btn ghost" href="liaison.php">⚡ Diagnostic de liaison</a>
+  </div>
+  <span class="small muted"><?= count($registry['machines']) ?> machine(s) · registre mis à jour le
+    <?= htmlspecialchars($registry['updatedAt'] ? date('d/m/Y H:i', strtotime((string) $registry['updatedAt'])) : '—') ?></span>
+</div>
+
+<!-- ================= Liste des machines ================= -->
+<section class="card" style="margin-bottom:16px">
+  <h2>Machines du parc</h2>
+  <div class="admin-list">
+    <?php foreach ($registry['machines'] as $m):
+        $hs = $healthById[$m['id']] ?? null;
+        $pub = amz_machine_public($m, $registry);
+    ?>
+      <div class="admin-row <?= empty($m['enabled']) ? 'is-off' : '' ?>">
+        <img class="admin-thumb" src="<?= htmlspecialchars((string) ($m['image'] ?? '')) ?>" alt="" loading="lazy">
+
+        <div class="admin-id">
+          <strong><?= htmlspecialchars((string) $m['name']) ?></strong>
+          <span class="mono small muted"><?= htmlspecialchars((string) $m['id']) ?> · <?= htmlspecialchars((string) $m['ip']) ?>
+            <?= (int) ($m['webPort'] ?? 80) !== 80 ? ':' . (int) $m['webPort'] : '' ?> · jeu :<?= (int) ($m['electronPort'] ?? 3000) ?></span>
+          <?php $rules = amz_machine_rules($m); ?>
+          <span class="small muted">
+            <?= $rules['maxPlayers'] === 1 ? '1 joueur' : '1 à ' . $rules['maxPlayers'] . ' joueurs' ?> ·
+            <?= $rules['durations'] === []
+                ? 'durée libre'
+                : htmlspecialchars(implode(' / ', array_map(static fn(array $o): string => $o['label'], $rules['durations']))) ?>
+          </span>
+        </div>
+
+        <div class="admin-state">
+          <span class="pill <?= htmlspecialchars((string) ($hs['color'] ?? 'idle')) ?>">
+            <span class="dot <?= htmlspecialchars((string) ($hs['color'] ?? 'idle')) ?>"></span>
+            <?= htmlspecialchars((string) ($hs['label'] ?? 'non vérifiée')) ?>
+          </span>
+        </div>
+
+        <div class="admin-actions">
+          <a class="btn ghost" href="admin.php?edit=<?= htmlspecialchars(urlencode((string) $m['id'])) ?>#form-machine">Modifier</a>
+
+          <form method="post" action="admin.php" style="display:inline">
+            <input type="hidden" name="action" value="toggle">
+            <input type="hidden" name="id" value="<?= htmlspecialchars((string) $m['id']) ?>">
+            <button class="ghost" type="submit"><?= empty($m['enabled']) ? 'Activer' : 'Désactiver' ?></button>
+          </form>
+
+          <form method="post" action="admin.php" style="display:inline"
+                onsubmit="return confirm('Supprimer définitivement « <?= htmlspecialchars(addslashes((string) $m['name'])) ?> » ?\n\nLa fiche sera archivée dans data/deleted-machines.json mais retirée du portail.');">
+            <input type="hidden" name="action" value="delete">
+            <input type="hidden" name="id" value="<?= htmlspecialchars((string) $m['id']) ?>">
+            <button class="danger" type="submit">Supprimer</button>
+          </form>
+        </div>
+      </div>
+    <?php endforeach; ?>
+
+    <?php if ($registry['machines'] === []): ?>
+      <p class="small muted">Aucune machine. Ajoutez la première ci-dessous.</p>
+    <?php endif; ?>
+  </div>
+</section>
+
+<!-- ================= Formulaire machine ================= -->
+<section class="card" id="form-machine" style="margin-bottom:16px">
+  <div class="spread">
+    <h2><?= $editing !== null ? 'Modifier la machine' : 'Ajouter une machine' ?></h2>
+    <?php if ($editing !== null): ?>
+      <a class="btn ghost" href="admin.php#form-machine">✕ Annuler la modification</a>
+    <?php endif; ?>
+  </div>
+
+  <?php if ($errors !== [] && !isset($errors['global'])): ?>
+    <div class="banner err" style="margin-bottom:14px">
+      <span class="dot err"></span>
+      <span><?= count($errors) ?> champ(s) à corriger — voir les messages sous chaque champ.</span>
+    </div>
+  <?php endif; ?>
+
+  <form method="post" action="admin.php" class="admin-form">
+    <input type="hidden" name="action" value="save">
+    <input type="hidden" name="originalId" value="<?= $formValue('id') ?>">
+
+    <div class="grid cols-2">
+      <label class="field">Nom affiché *
+        <input name="name" value="<?= $formValue('name') ?>" required maxlength="60" placeholder="ARCADE BASKET">
+        <?php if (isset($errors['name'])): ?><span class="field-error"><?= htmlspecialchars($errors['name']) ?></span><?php endif; ?>
+      </label>
+
+      <label class="field">Identifiant (technique)
+        <input name="id" value="<?= $formValue('id') ?>" placeholder="basket" pattern="[a-z0-9\-_]*">
+        <span class="hint">Laisser vide pour le générer depuis le nom.</span>
+        <?php if (isset($errors['id'])): ?><span class="field-error"><?= htmlspecialchars($errors['id']) ?></span><?php endif; ?>
+      </label>
+
+      <label class="field">Adresse IP du PC de jeu *
+        <input name="ip" value="<?= $formValue('ip') ?>" required placeholder="192.168.1.202" inputmode="decimal">
+        <?php if (isset($errors['ip'])): ?><span class="field-error"><?= htmlspecialchars($errors['ip']) ?></span><?php endif; ?>
+      </label>
+
+      <label class="field">Port du serveur web (XAMPP)
+        <input name="webPort" type="number" min="1" max="65535" value="<?= $formValue('webPort', '80') ?>">
+        <span class="hint">80 par défaut. 8080 si XAMPP utilise ce port.</span>
+        <?php if (isset($errors['webPort'])): ?><span class="field-error"><?= htmlspecialchars($errors['webPort']) ?></span><?php endif; ?>
+      </label>
+
+      <label class="field">Port du jeu (Electron)
+        <input name="electronPort" type="number" min="1" max="65535" value="<?= $formValue('electronPort', '3000') ?>">
+        <?php if (isset($errors['electronPort'])): ?><span class="field-error"><?= htmlspecialchars($errors['electronPort']) ?></span><?php endif; ?>
+      </label>
+
+      <label class="field">Clé de jeu historique
+        <input name="gameTitle" value="<?= $formValue('gameTitle') ?>" placeholder="arcade basket">
+        <span class="hint">Celle utilisée par les écrans du jeu (« arcade connect4 », « arcade basket »…).</span>
+        <?php if (isset($errors['gameTitle'])): ?><span class="field-error"><?= htmlspecialchars($errors['gameTitle']) ?></span><?php endif; ?>
+      </label>
+
+      <label class="field">Chemin du portail
+        <input name="appPath" value="<?= $formValue('appPath', '/appsserver/') ?>" placeholder="/appsserver/">
+        <?php if (isset($errors['appPath'])): ?><span class="field-error"><?= htmlspecialchars($errors['appPath']) ?></span><?php endif; ?>
+      </label>
+
+      <label class="field">Route de lancement du jeu
+        <input name="launchPath" value="<?= $formValue('launchPath', '/api/data') ?>" placeholder="/api/data">
+        <?php if (isset($errors['launchPath'])): ?><span class="field-error"><?= htmlspecialchars($errors['launchPath']) ?></span><?php endif; ?>
+      </label>
+
+      <label class="field">Ordre d'affichage
+        <input name="order" type="number" min="1" max="999" value="<?= $formValue('order', '1') ?>">
+      </label>
+
+      <label class="field">Couleur d'accent
+        <input name="color" value="<?= $formValue('color', '#2ee6a8') ?>" placeholder="#2ee6a8">
+        <?php if (isset($errors['color'])): ?><span class="field-error"><?= htmlspecialchars($errors['color']) ?></span><?php endif; ?>
+      </label>
+
+      <label class="field">Nombre de joueurs (maximum)
+        <input name="maxPlayers" type="number" min="1" max="8" value="<?= $formValue('maxPlayers', '4') ?>">
+        <span class="hint">L'écran de sélection n'affichera que les choix possibles (ex. 1 et 2 pour VOLTRUSH).</span>
+        <?php if (isset($errors['maxPlayers'])): ?><span class="field-error"><?= htmlspecialchars($errors['maxPlayers']) ?></span><?php endif; ?>
+      </label>
+
+      <label class="field">Durées proposées
+        <input name="durationOptions" value="<?= $formValue('durationOptions') ?>" placeholder="15:15 s / tour, 30:30 s / tour">
+        <span class="hint">Format « valeur:libellé », séparés par des virgules. Ex. basket « 15:15 s / tour, 30:30 s / tour », VoltRush « 3:3 min, 5:5 min, 10:10 min ».</span>
+        <?php if (isset($errors['durationOptions'])): ?><span class="field-error"><?= htmlspecialchars($errors['durationOptions']) ?></span><?php endif; ?>
+      </label>
+
+      <label class="field">Unité de durée (transmise au jeu)
+        <input name="durationUnit" value="<?= $formValue('durationUnit', 'min') ?>" placeholder="min">
+        <span class="hint">« min » ou « s/tour » : c'est ce que le jeu reçoit comme signification de la valeur.</span>
+        <?php if (isset($errors['durationUnit'])): ?><span class="field-error"><?= htmlspecialchars($errors['durationUnit']) ?></span><?php endif; ?>
+      </label>
+
+      <label class="field">Anciennes clés de jeu (alias)
+        <input name="aliases" value="<?= $formValue('aliases') ?>" placeholder="loyinle">
+        <span class="hint">Séparez par des virgules. Les liens existants (?launch=loyinle) continuent de fonctionner.</span>
+      </label>
+
+      <label class="field">Dépôt du jeu (documentation)
+        <input name="repoUrl" value="<?= $formValue('repoUrl') ?>" placeholder="https://github.com/…">
+        <?php if (isset($errors['repoUrl'])): ?><span class="field-error"><?= htmlspecialchars($errors['repoUrl']) ?></span><?php endif; ?>
+      </label>
+    </div>
+
+    <label class="field" style="flex-direction:row;align-items:center;gap:10px">
+      <input type="hidden" name="durationOptional" value="0">
+      <input type="checkbox" name="durationOptional" value="1" <?= $formValue('durationOptional') === '1' ? 'checked' : '' ?>>
+      <span>La durée est facultative (jeux sans chronomètre)</span>
+    </label>
+
+    <label class="field" style="margin-top:4px">Description courte
+      <input name="description" value="<?= $formValue('description') ?>" maxlength="160" placeholder="Basket arcade temps réel.">
+    </label>
+
+    <div class="field">
+      <span>Visuel de la machine</span>
+      <input name="image" id="image-input" value="<?= $formValue('image') ?>" placeholder="assets/images/web/basket00-card.jpg">
+      <div class="image-picker">
+        <?php foreach ($imageLibrary as $img): ?>
+          <button type="button" class="picker-item" data-image="<?= htmlspecialchars((string) $img['file']) ?>"
+                  title="<?= htmlspecialchars((string) $img['label']) ?>">
+            <img src="<?= htmlspecialchars((string) $img['file']) ?>" alt="<?= htmlspecialchars((string) $img['label']) ?>" loading="lazy">
+            <span><?= htmlspecialchars((string) $img['label']) ?></span>
+          </button>
+        <?php endforeach; ?>
+      </div>
+      <span class="hint">Cliquez un visuel pour l'utiliser, ou indiquez un chemin / une URL.</span>
+      <?php if (isset($errors['image'])): ?><span class="field-error"><?= htmlspecialchars($errors['image']) ?></span><?php endif; ?>
+    </div>
+
+    <label class="field" style="flex-direction:row;align-items:center;gap:10px;margin-top:6px">
+      <input type="checkbox" name="enabled" value="1" <?= $checked('enabled') ?> style="width:18px;height:18px;flex:0 0 18px">
+      <span style="text-transform:none;letter-spacing:0;font-size:13.5px;color:var(--txt)">Machine active (visible et supervisée)</span>
+    </label>
+
+    <div class="row" style="margin-top:16px">
+      <button class="primary" type="submit"><?= $editing !== null ? 'Enregistrer les modifications' : 'Ajouter la machine' ?></button>
+      <?php if ($editing !== null): ?>
+        <a class="btn ghost" href="admin.php">Annuler</a>
+      <?php endif; ?>
+    </div>
+  </form>
+</section>
+
+<!-- ================= Réglages ================= -->
+<div class="grid cols-2">
+  <section class="card">
+    <h2>Réglages de la supervision</h2>
+    <form method="post" action="admin.php" class="admin-form">
+      <input type="hidden" name="action" value="settings">
+      <label class="field">Cycle de vérification (ms)
+        <input name="settings[monitorIntervalMs]" type="number" min="3000" max="120000" step="1000"
+               value="<?= (int) ($registry['settings']['monitorIntervalMs'] ?? 10000) ?>">
+        <span class="hint">10000 = toutes les 10 secondes.</span>
+      </label>
+      <label class="field">Délai maximum d'une sonde (ms)
+        <input name="settings[healthTimeoutMs]" type="number" min="500" max="15000" step="100"
+               value="<?= (int) ($registry['settings']['healthTimeoutMs'] ?? 2500) ?>">
+      </label>
+      <label class="field">Délai d'envoi au jeu (ms)
+        <input name="settings[launchTimeoutMs]" type="number" min="500" max="20000" step="100"
+               value="<?= (int) ($registry['settings']['launchTimeoutMs'] ?? 5000) ?>">
+      </label>
+      <label class="field">Port de jeu par défaut
+        <input name="settings[electronPort]" type="number" min="1" max="65535"
+               value="<?= (int) ($registry['settings']['electronPort'] ?? 3000) ?>">
+      </label>
+      <label class="field">Coordinateur (source de vérité)
+        <input name="central[baseUrl]" value="<?= htmlspecialchars((string) ($registry['central']['baseUrl'] ?? '')) ?>"
+               placeholder="http://192.168.1.202/appsserver/">
+      </label>
+      <label class="field">Mode
+        <select name="central[mode]">
+          <?php foreach (['hybrid' => 'Hybride (recommandé)', 'central' => 'Tout par le coordinateur', 'local' => 'Local uniquement'] as $value => $label): ?>
+            <option value="<?= $value ?>" <?= ($registry['central']['mode'] ?? 'hybrid') === $value ? 'selected' : '' ?>><?= $label ?></option>
+          <?php endforeach; ?>
+        </select>
+      </label>
+      <button class="primary" type="submit">Enregistrer les réglages</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Sécurité</h2>
+    <?php $authInfo = amz_auth_status(); ?>
+    <?php if (!empty($authInfo['mustChange'])): ?>
+      <div class="banner warn" style="margin-bottom:12px">
+        <span class="dot warn"></span>
+        <span>Mot de passe par défaut encore actif. Changez-le maintenant.</span>
+      </div>
+    <?php endif; ?>
+    <form method="post" action="admin.php" class="admin-form">
+      <input type="hidden" name="action" value="password">
+      <label class="field">Mot de passe actuel
+        <input type="password" name="current" required autocomplete="current-password">
+      </label>
+      <label class="field">Nouveau mot de passe (6 caractères minimum)
+        <input type="password" name="new" required minlength="6" autocomplete="new-password">
+      </label>
+      <label class="field">Confirmer le nouveau mot de passe
+        <input type="password" name="confirm" required minlength="6" autocomplete="new-password">
+      </label>
+      <button class="primary" type="submit">Changer le mot de passe</button>
+    </form>
+
+    <div class="hr"></div>
+    <h2>Modes de salle</h2>
+    <div class="check-list">
+      <div class="check-row">
+        <div class="mark">⛶</div>
+        <div class="body">
+          <div class="label">Plein écran</div>
+          <div class="detail">Bouton disponible sur le portail : masque la barre d'adresse et les onglets.</div>
+        </div>
+      </div>
+      <div class="check-row">
+        <div class="mark">@</div>
+        <div class="body">
+          <div class="label">Dernière connexion admin</div>
+          <div class="detail"><?= htmlspecialchars((string) ($authInfo['lastLoginAt'] ?? '—')) ?></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+  // Sélecteur visuel d'images (amélioration : le champ reste utilisable à la main)
+  (function () {
+    const input = document.getElementById('image-input');
+    if (!input) return;
+    document.querySelectorAll('.picker-item').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        input.value = btn.getAttribute('data-image');
+        document.querySelectorAll('.picker-item').forEach(function (b) { b.classList.remove('selected'); });
+        btn.classList.add('selected');
+        input.focus();
+      });
+    });
+  })();
+</script>
+
+<?php amz_page_end(); ?>

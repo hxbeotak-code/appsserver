@@ -1,0 +1,139 @@
+AMZ GAME MANAGER v3 — ÉTAPE 2 (socle serveur + registre des machines)
+=====================================================================
+
+CONTENU
+  api/            API REST PHP (registre, session admin, diagnostic, identité,
+                  lancement + comptage des parties)
+  assets/images/  visuels des jeux (origine) + assets/images/web/ (optimisés 900px)
+  data/           Données : machines.json (registre) — protégé en lecture web
+  css/ js/        Charte AMZ + client d'API partagé
+  partials/       Gabarit commun des pages
+  index.php       Accueil provisoire (remplacé à l'étape 3)
+  diagnostic.php  Écran de vérification d'installation
+  docs/           Étape 1 (architecture) + Étape 2 (rapport de livraison)
+
+INSTALLATION SUR CHAQUE PC (XAMPP)
+  1. Sauvegarder l'ancien dossier : C:\xampp\htdocs\appsserver  ->  appsserver_v2_backup
+  2. Dézipper ce dossier et le placer en  C:\xampp\htdocs\appsserver
+     (le fichier index.php doit être directement dans appsserver\)
+  3. Vérifier que Apache démarre dans le panneau XAMPP.
+  4. Ouvrir  http://<ip-du-pc>/appsserver/diagnostic.php
+
+   PC Connect 4 : 192.168.1.200
+   PC Basket    : 192.168.1.202   (= coordinateur provisoire)
+   PC Loyinle   : 192.168.1.205
+
+CE QU'IL FAUT VOIR
+  12 contrôles verts sur 13. Restent normaux aujourd'hui :
+   - "Coordinateur joignable" orange : le PC .202 n'a pas encore la v3
+   - "IP(s) locale(s)" orange : normal sous Windows
+
+MOT DE PASSE ADMINISTRATEUR
+  amz2026   -> à changer dès la première connexion (étape 6 pour l'interface,
+              ou via  POST /api/auth.php?action=password )
+  Connexion : page  http://<ip>/appsserver/login.php  (formulaire HTML, sans JavaScript)
+
+SUPERVISION (étape 4)
+  Le portail sonde chaque machine toutes les 10 secondes :
+    portail  http://<ip>/appsserver/api/version.php
+    jeu      http://<ip>:3000/health
+  Etats : vert operationnelle | vert "jeu actif" (portail absent) |
+          orange portail seul | rouge hors service | gris desactivee
+  Alerte apres 3 echecs consecutifs (~30 s).
+  API : GET /api/health.php        (?force=1  ?ids=basket  ?light=1)
+  Reglages : data/machines.json -> settings.monitorIntervalMs / healthTimeoutMs
+
+INTÉGRATION DES JEUX (étape 5)
+  electron/amz-health.js   module à coller dans le projet Electron du jeu
+                           -> expose GET /health (état, version, uptime, dernière partie)
+  electron/exemples/crazyshoot-server.js   server.js du Basket, déjà patché
+  docs/INTEGRATION-JEU.md  mode d'emploi + dépannage
+  Test sans toucher au jeu :
+     cd crazyshootUI
+     node amz-health.js --port 3000 --game "arcade basket"
+
+CHARTE (etape 10)
+  Vert #2EE6A8 = etat sain / valide   Bleu #7C9DFF = information
+  Orange neon #FF5C00 = action + attention + accents (chiffres, icones, graphiques)
+  Detail : docs/CHARTE-GRAPHIQUE.md
+
+CORRECTIF DUREE BASKET (etape 10)
+  Le jeu crazyshoot ne lisait pas la duree envoyee par le portail (chrono fige a 60 s).
+  Correctif : electron/outils/patch-crazyshoot-duree.js  (WINDOWS, via Node)
+             electron/outils/patch-crazyshoot-duree.py  (Linux/macOS, via Python)
+     Windows : copier le .js dans crazyshootUI/renderer/js puis
+               node patch-crazyshoot-duree.js renderer.js
+               node --check renderer.js
+     (python3 n'existe pas par defaut sous Windows ; le lanceur Python s'appelle "py")
+  Analyse detaillee : docs/ANALYSE-CRAZYSHOOT-DUREE.md
+
+MISE EN PLACE D'UNE PARTIE (etape 10)
+  views/nbplayers.php?gmname=<cle>   choix du nombre de joueurs (limite par machine)
+  views/config.php?nbplayers=N&gmname=<cle>   durees + noms, puis LANCER LA PARTIE
+  Reglages par machine dans l'administration : nombre max de joueurs, durees, unite (min ou s/tour).
+  Fonctionne sans JavaScript ; avec JS, affichage du resultat et retour au portail apres 8 s.
+
+TABLEAU DE BORD (etape 9)
+  dashboard.php                      etat du parc, alertes, compteurs du jour,
+                                     cartes machines (latences, parties du jour),
+                                     acces rapides. ACTUALISER + mode auto 15 s optionnel.
+  Reutilise la supervision de l'etape 4 et les compteurs de l'etape 7.
+
+PAGE STATISTIQUES (etape 8)
+  stats.php                          totaux (jour/semaine/mois/tout), plage libre,
+                                     graphique en barres CSS, heures de pointe,
+                                     detail par machine, dernieres parties, journal des resets
+  Fonctionne sans JavaScript ; ACTUALISER = formulaire ; RÉINITIALISER = mot de passe + case.
+  Exports CSV (Excel) et JSON de la periode affichee.
+
+STATISTIQUES (etape 7)
+  GET /api/stats.php                 rapport complet (aujourd'hui, semaine, mois, tout, par machine)
+  GET /api/stats.php?from=&to=       plage personnalisee
+  GET /api/stats.php?action=export&format=csv|json
+  GET /api/stats.php?action=diagnostics   coordinateur + file d'attente
+  POST /api/stats.php?action=reset        reinitialisation non destructive (admin)
+  Mode hybride : chaque machine transmet ses parties au coordinateur ;
+  s'il est eteint, les parties sont mises en file et renvoyees a son retour.
+
+ADMINISTRATION (étape 6)
+  http://<ip>/appsserver/admin.php   (mot de passe : amz2026)
+  Ajouter / modifier (dont l'IP) / désactiver / supprimer une machine,
+  regler la supervision, changer le mot de passe, exporter le registre.
+  Aucune modification de fichier necessaire.
+
+PAGES LIVRÉES
+  index.php        portail : grille des machines + supervision en direct
+  launch.php       lancement manuel + test de liaison + repli sans JavaScript
+  views/nbplayers.php   sélection du nombre de joueurs (écran v2 conservé)
+  views/config.php      pseudos + durée + départ de partie (écran v2 conservé)
+  diagnostic.php   14 contrôles + registre + vignettes (aucun JavaScript requis)
+  liaison.php      diagnostic de liaison portail <-> jeux (codes HTTP réels)
+  admin.php        administration du parc (ajout, modification, suppression)
+  login.php        connexion / déconnexion administrateur
+
+PARCOURS D'UNE PARTIE
+  portail  ->  ?launch=<jeu>  ->  nbplayers  ->  config  ->  POST /api/launch.php
+           ->  Electron :3000/api/data  ->  200/202 = partie comptée
+
+NOTES
+  - Si ajout/suppression de machines renvoie une erreur 500 :
+    le dossier data\ doit être inscriptible par Apache (clic droit > Sécurité).
+  - data\auth.json est créé automatiquement au premier appel de l'API.
+  - Aucune connexion Internet requise, aucune dépendance externe.
+
+COMPTAGE DES PARTIES (règle v3)
+  Une partie est comptée UNIQUEMENT si l'application de jeu (Electron) répond
+  HTTP 200 ou 202 à la configuration envoyée par  POST /api/launch.php.
+  La fin de partie n'est plus utilisée.
+  Test d'une liaison sans compter :
+     POST http://<ip>/appsserver/api/launch.php?action=test
+     { "machineId": "basket", "payload": {} }
+  Totaux : data/games.json   |   historique récent : GET /api/launch.php?action=recent
+
+  REGLE "LE JEU FAIT FOI" : le lancement ne passe jamais par le portail du PC de
+  jeu, mais directement par l'application Electron (port 3000). Une partie est donc
+  comptée meme si le portail n'est pas installe sur ce PC. Voir docs/DECISIONS.md (D9).
+
+PROCHAINE ÉTAPE
+  3 · Portail d'accueil : grille d'icônes générée depuis le registre (visuels
+      de assets/images/web/), clic -> http://<ip>/appsserver/?launch=<jeu>
