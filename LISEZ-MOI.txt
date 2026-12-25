@@ -1,4 +1,4 @@
-AMZ GAME MANAGER v3 — ÉTAPE 12 (adresses dans un seul fichier + joueurs/remise à zéro étape 11)
+AMZ GAME MANAGER v3 — ÉTAPE 13 (mode grand événement + adresses étape 12 + compteurs étape 11)
 =====================================================================
 
 CONTENU
@@ -88,6 +88,26 @@ MISE EN PLACE D'UNE PARTIE (etape 10)
   views/config.php?nbplayers=N&gmname=<cle>   durees + noms, puis LANCER LA PARTIE
   Reglages par machine dans l'administration : nombre max de joueurs, durees, unite (min ou s/tour).
   Fonctionne sans JavaScript ; avec JS, affichage du resultat et retour au portail apres 8 s.
+
+MODE GRAND ÉVÉNEMENT (etape 13)
+  Pour les evenements grand public : plus de saisie de noms.
+  - Administration -> fiche d'une machine -> "Mode grand evenement" + "Temps d'un
+    tour (s)", puis Enregistrer : la configuration part vers l'application Electron.
+    Le reglage se fait MACHINE PAR MACHINE (les autres bornes gardent leur mode).
+  - Sur la borne : bouton JOUEURS (broche 7) -> "CHOISIR NOMBRE DE JOUEURS",
+    appuis suivants 1->2->3->4->1, le bouton START (broche 6) s'allume et lance.
+    Pendant la partie les deux boutons sont inactifs ; a la fin, JOUEURS redevient
+    actif et START reste inactif jusqu'au nouveau choix.
+  - Les joueurs s'appellent PLAYER 1 a PLAYER 4. Le tour dure le temps fixe
+    ci-dessus (par defaut 30 s).
+  - Chaque partie terminee est enregistree par l'application
+    (amz-event-games.json dans son dossier de donnees).
+  - Page "Evenement" du portail : parties enregistrees, aujourd'hui, joueurs
+    cumules, detail par machine et 40 dernieres parties. Recuperation automatique
+    a l'ouverture (au plus une fois toutes les 45 s) + bouton pour forcer.
+  - Cote jeu : correctif autonome patch-crazyshoot-evenement.js
+    (node patch-crazyshoot-evenement.js --dry-run, puis sans option).
+  Guide : docs/EVENEMENT.md
 
 ADRESSES DU PARC — UN SEUL FICHIER (etape 12)
   config/adresses.txt contient TOUTES les adresses :

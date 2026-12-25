@@ -62,6 +62,20 @@ function amz_launch_service(array $registry, array $machine, array $payload, arr
     $timeoutMs  = (int) ($settings['launchTimeoutMs'] ?? 5000);
     $targetUrl  = 'http://' . $machine['ip'] . ':' . $port . $launchPath;
 
+    /* Mode grand événement : le lancement emporte aussi la configuration de
+       la borne (interrupteur + temps d'un tour), pour que l'application soit
+       toujours alignée sur le portail. */
+    $eventCfg = amz_event_machine($machine);
+    if ($eventCfg['enabled']) {
+        $payload = array_merge($payload, [
+            'eventMode'    => true,
+            'mode'         => 'event',
+            'turnSeconds'  => $eventCfg['turnSeconds'],
+            'duration'     => $payload['duration'] ?? $eventCfg['turnSeconds'],
+            'durationUnit' => $payload['durationUnit'] ?? 's',
+        ]);
+    }
+
     $electron = amz_post_json($targetUrl, $payload, $timeoutMs);
     $accepted = in_array($electron['httpCode'], AMZ_ACCEPTED_CODES, true);
 

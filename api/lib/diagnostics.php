@@ -95,6 +95,21 @@ function amz_run_diagnostics(): array
         $add('addresses', "Fichier d'adresses lisible", $addrOk, $addrDetail, 'error');
     }
 
+    /* ---------- Mode grand événement (étape 13) ---------- */
+    $evtReport = amz_event_report(amz_registry_load());
+    $evtOn     = array_values(array_filter($evtReport['machines'], static fn(array $r): bool => $r['eventMode']));
+    $add(
+        'event',
+        'Mode grand événement',
+        true,
+        $evtOn === []
+            ? 'inactif sur tout le parc'
+            : count($evtOn) . ' machine(s) en mode événement · '
+                . (int) $evtReport['totals']['games'] . ' partie(s) récupérée(s)'
+                . ($evtReport['lastSync'] !== null ? ' · dernière synchro ' . date('d/m H:i', strtotime((string) $evtReport['lastSync'])) : ''),
+        'info'
+    );
+
     /* ---------- Authentification ---------- */
     $authOk = false;
     $mustChange = false;

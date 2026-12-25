@@ -79,7 +79,69 @@ if (amz_method() === 'POST') {
                 // Invalide le cache de supervision : l'état sera recalculé aussitôt
                 @unlink(JsonStore::path(AMZ_HEALTH_CACHE));
 
+                /* Mode grand événement : la configuration part tout de suite
+                   vers l'application (interrupteur + temps d'un tour). */
+                if (!empty($result['machine']['enabled'])) {
+                    $cfgEvent = amz_event_machine($result['machine']);
+                    $push     = amz_event_push($result['machine'], $registry);
+                    $msg .= $push['ok']
+                        ? ($cfgEvent['enabled']
+                            ? ' · mode grand événement envoyé (' . $cfgEvent['turnSeconds'] . ' s/tour)'
+                            : ' · mode normal rétabli sur le jeu')
+                        : ' · application injoignable : utilisez « Envoyer à l\'application » quand le jeu sera allumé';
+                }
+
                 header('Location: admin.php?ok=' . rawurlencode($msg));
+                exit;
+            }
+
+            /* ---------- Mode grand événement : envoi de la configuration ---------- */
+            case 'event-push': {
+                $id = trim((string) ($_POST['id'] ?? ''));
+                if ($id === '') {
+                    $sent = 0;
+                    $lost = 0;
+                    foreach ($registry['machines'] as $m) {
+                        if (empty($m['enabled'])) {
+                            continue;
+                        }
+                        $r = amz_event_push($m, $registry);
+                        if ($r['ok']) {
+                            $sent++;
+                        } else {
+                            $lost++;
+                        }
+                    }
+                    $msg = 'Configuration événement envoyée à ' . $sent . ' machine(s)'
+                        . ($lost > 0 ? ' · ' . $lost . ' application(s) injoignable(s)' : '');
+                } else {
+                    $index = amz_machine_index($registry, $id);
+                    if ($index === null) {
+                        throw new RuntimeException('Machine introuvable : ' . $id);
+                    }
+                    $machine = $registry['machines'][$index];
+                    $r = amz_event_push($machine, $registry);
+                    $msg = $r['ok']
+                        ? 'Configuration événement envoyée à « ' . ($machine['name'] ?? $id) . ' » ('
+                            . amz_event_machine($machine)['turnSeconds'] . ' s/tour)'
+                        : 'Application de « ' . ($machine['name'] ?? $id) . ' » injoignable (HTTP ' . $r['httpCode'] . ')'
+                            . ($r['error'] !== null ? ' — ' . $r['error'] : '');
+                    if (!$r['ok']) {
+                        $noticeType = 'err';
+                    }
+                }
+                header('Location: admin.php?ok=' . rawurlencode($msg));
+                exit;
+            }
+
+            /* ---------- Mode grand événement : récupération des parties ---------- */
+            case 'event-collect': {
+                $result = amz_event_collect($registry, [], true);
+                header('Location: evenement.php?ok=' . rawurlencode(
+                    'Parties récupérées : ' . $result['added'] . ' nouvelle(s) · '
+                    . $result['synced'] . ' machine(s) jointe(s)'
+                    . ($result['failed'] > 0 ? ' · ' . $result['failed'] . ' injoignable(s)' : '')
+                ));
                 exit;
             }
 
@@ -594,6 +656,20 @@ $resetStats   = $resetMachine !== null ? ($statsById[(string) $resetMachine['id'
         <?php if (isset($errors['durationUnit'])): ?><span class="field-error"><?= htmlspecialchars($errors['durationUnit']) ?></span><?php endif; ?>
       </label>
 
+      <label class="field">Mode grand événement
+        <input type="hidden" name="eventMode" value="0">
+        <span class="row" style="gap:10px;align-items:center">
+          <input type="checkbox" name="eventMode" value="1" <?= $checked('eventMode') ?> style="width:18px;height:18px;flex:0 0 18px">
+          <span class="hint" style="margin:0">Sans saisie de noms : PLAYER 1…4, nombre de joueurs au bouton, START lance la partie.</span>
+        </span>
+      </label>
+
+      <label class="field">Temps d'un tour pendant l'événement (s)
+        <input name="eventTurnSeconds" type="number" min="1" max="3600" value="<?= $formValue('eventTurnSeconds', '30') ?>">
+        <span class="hint">Une seule valeur, valable tout l'événement : elle est envoyée à l'application.</span>
+        <?php if (isset($errors['eventTurnSeconds'])): ?><span class="field-error"><?= htmlspecialchars($errors['eventTurnSeconds']) ?></span><?php endif; ?>
+      </label>
+
       <label class="field">Anciennes clés de jeu (alias)
         <input name="aliases" value="<?= $formValue('aliases') ?>" placeholder="loyinle">
         <span class="hint">Séparez par des virgules. Les liens existants (?launch=loyinle) continuent de fonctionner.</span>
@@ -643,6 +719,88 @@ $resetStats   = $resetMachine !== null ? ($statsById[(string) $resetMachine['id'
       <?php endif; ?>
     </div>
   </form>
+</section>
+
+<!-- ================= Mode grand événement ================= -->
+<?php
+$eventReport = amz_event_report($registry);
+$eventMachines = array_values(array_filter($eventReport['machines'], static fn(array $r): bool => $r['eventMode']));
+?>
+<section class="card event-card" style="margin-bottom:16px">
+  <div class="spread">
+    <h2>Mode grand événement</h2>
+    <span class="small muted">
+      <?= count($eventMachines) ?> machine(s) en mode événement ·
+      <?= (int) $eventReport['totals']['games'] ?> partie(s) récupérée(s)
+      <?= (int) $eventReport['totals']['today'] > 0 ? '· ' . (int) $eventReport['totals']['today'] . " aujourd'hui" : '' ?>
+    </span>
+  </div>
+  <p class="small muted" style="margin:6px 0 0">
+    Sans saisie de noms : les joueurs s'appellent PLAYER 1 à PLAYER 4, le nombre de joueurs
+    se choisit au bouton de la borne et START lance la partie. Le temps d'un tour est fixé
+    une fois pour toutes. Les parties jouées sont enregistrées par l'application et
+    rapatriées ici.
+  </p>
+  <?php if ($eventMachines === []): ?>
+    <p class="small" style="margin:8px 0 0">
+      <span class="pill warn">inactif</span>
+      Aucune machine en mode événement. Activez-le dans la fiche d'une machine
+      (champ « Mode grand événement »), puis enregistrez.
+    </p>
+  <?php else: ?>
+    <div class="table-wrap" style="margin-top:10px">
+      <table>
+        <thead>
+          <tr><th>Machine</th><th>Tour</th><th>Parties</th><th>Au&shy;jourd'hui</th><th>Dernière partie</th><th>Synchro</th><th></th></tr>
+        </thead>
+        <tbody>
+          <?php foreach ($eventMachines as $row): ?>
+            <tr>
+              <td><strong><?= htmlspecialchars($row['name']) ?></strong></td>
+              <td class="mono"><?= (int) $row['turnSeconds'] ?> s</td>
+              <td><?= (int) $row['games'] ?></td>
+              <td><?= (int) $row['gamesToday'] ?></td>
+              <td class="small">
+                <?php if ($row['lastGame'] !== null): ?>
+                  <span class="mono"><?= htmlspecialchars(date('d/m H:i', strtotime((string) $row['lastGame']['endedAt']))) ?></span><br>
+                  <span class="muted"><?= htmlspecialchars(amz_event_game_label($row['lastGame'])) ?></span>
+                <?php else: ?>
+                  <span class="muted">—</span>
+                <?php endif; ?>
+              </td>
+              <td class="small">
+                <?php if ($row['lastError'] !== null): ?>
+                  <span class="pill err">injoignable</span>
+                <?php elseif ($row['lastSync'] !== null): ?>
+                  <span class="muted mono"><?= htmlspecialchars(date('d/m H:i', strtotime((string) $row['lastSync']))) ?></span>
+                <?php else: ?>
+                  <span class="muted">jamais</span>
+                <?php endif; ?>
+              </td>
+              <td>
+                <form method="post" action="admin.php" style="display:inline">
+                  <input type="hidden" name="action" value="event-push">
+                  <input type="hidden" name="id" value="<?= htmlspecialchars($row['id']) ?>">
+                  <button class="btn ghost" type="submit" style="padding:6px 10px">Envoyer</button>
+                </form>
+              </td>
+            </tr>
+          <?php endforeach; ?>
+        </tbody>
+      </table>
+    </div>
+  <?php endif; ?>
+  <div class="row" style="margin-top:12px">
+    <form method="post" action="admin.php" style="display:inline">
+      <input type="hidden" name="action" value="event-push">
+      <button class="primary" type="submit">Envoyer à toutes les machines</button>
+    </form>
+    <form method="post" action="admin.php" style="display:inline">
+      <input type="hidden" name="action" value="event-collect">
+      <button class="btn" type="submit">Récupérer les parties</button>
+    </form>
+    <a class="btn ghost" href="evenement.php">Voir l'événement →</a>
+  </div>
 </section>
 
 <!-- ================= Réglages ================= -->

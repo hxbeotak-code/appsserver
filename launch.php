@@ -21,6 +21,17 @@ $machine = amz_find_machine($registry, $needle);
 
 $result = null;
 $error  = null;
+$eventPush  = null;      // mode grand événement : envoi de la configuration
+$eventCfg   = null;
+
+/* ---------------- Mode grand événement : on prépare la borne ----------------
+   GET ?machine=basket&event=1 → envoie { mode événement, temps d'un tour } à
+   l'application de jeu. Ce n'est PAS un lancement : aucune partie n'est
+   comptée, les joueurs choisissent leur nombre et appuient sur START. */
+if ($machine !== null && $method === 'GET' && amz_q('event') !== null) {
+    $eventCfg  = amz_event_machine($machine);
+    $eventPush = amz_event_push($machine, $registry);
+}
 
 /* ---------------- Liaison testée à blanc ---------------- */
 if ($machine !== null && $method === 'GET' && amz_q('test') !== null) {
@@ -77,6 +88,51 @@ amz_page_start(
     <a class="btn" href="index.php">← Retour au portail</a>
   </div>
 
+<?php elseif ($eventPush !== null): ?>
+  <section class="card event-card">
+    <div class="spread">
+      <h2><?= $eventPush['ok'] ? 'Mode grand événement envoyé' : 'Application injoignable' ?></h2>
+      <span class="pill <?= $eventPush['ok'] ? 'ok' : 'err' ?>"><?= htmlspecialchars((string) $machine['name']) ?></span>
+    </div>
+
+    <?php if ($eventPush['ok']): ?>
+      <p class="small" style="margin-top:8px">
+        La borne est prête : aucune saisie de nom n'est nécessaire.
+      </p>
+      <div class="grid cols-3" style="margin-top:12px">
+        <div class="kpi"><span class="val"><?= (int) $eventCfg['turnSeconds'] ?></span><span class="lab">secondes par tour</span></div>
+        <div class="kpi"><span class="val">1 → 4</span><span class="lab">bouton JOUEURS (broche 7)</span></div>
+        <div class="kpi"><span class="val">START</span><span class="lab">bouton de la borne (broche 6)</span></div>
+      </div>
+      <ol class="small" style="margin:14px 0 0;padding-left:18px;line-height:1.7">
+        <li>Le joueur appuie sur <strong>JOUEURS</strong> : l'écran affiche « CHOISIR NOMBRE DE JOUEURS ».</li>
+        <li>Chaque nouvel appui incrémente 1 → 2 → 3 → 4 → 1 ; <strong>START</strong> s'allume.</li>
+        <li><strong>START</strong> lance la partie. Les deux boutons sont ensuite inactifs.</li>
+        <li>À la fin, l'application enregistre la partie ; <strong>JOUEURS</strong> redevient actif pour la suivante.</li>
+      </ol>
+      <p class="small muted" style="margin-top:12px">
+        Les parties jouées sont visibles dans <a href="evenement.php">Événement</a>
+        (récupération automatique à l'ouverture de la page).
+      </p>
+    <?php else: ?>
+      <p class="small" style="color:var(--err);margin-top:8px">
+        Aucune réponse de l'application de jeu (HTTP <?= (int) $eventPush['httpCode'] ?>).
+        Vérifiez que le jeu est lancé sur ce PC, puis réessayez.
+        <?php if ($eventPush['error'] !== null): ?>
+          <br><span class="muted"><?= htmlspecialchars((string) $eventPush['error']) ?></span>
+        <?php endif; ?>
+      </p>
+      <p class="small muted" style="margin-top:8px">
+        Adresse essayée : <span class="mono"><?= htmlspecialchars($eventPush['target']) ?></span>
+      </p>
+    <?php endif; ?>
+
+    <div class="row" style="margin-top:16px">
+      <a class="btn primary" href="evenement.php">Voir l'événement</a>
+      <a class="btn ghost" href="launch.php?machine=<?= htmlspecialchars(urlencode((string) $machine['id'])) ?>&amp;event=1">Renvoyer</a>
+      <a class="btn ghost" href="index.php">← Retour au portail</a>
+    </div>
+  </section>
 <?php elseif ($counted): ?>
   <?php /* Rechargement automatique du portail après 8 s : le poste est prêt pour la partie suivante */ ?>
   <meta http-equiv="refresh" content="8;url=index.php?launched=<?= htmlspecialchars((string) $machine['id']) ?>">

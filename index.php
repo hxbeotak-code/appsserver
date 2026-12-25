@@ -158,9 +158,14 @@ amz_page_start('', 'index.php', '');
       <?php foreach ($machines as $index => $m):
           $pub      = amz_machine_public($m, $registry);
           $isOn     = !empty($m['enabled']);
-          $playUrl  = $localMode && $viewsReady
-              ? 'views/nbplayers.php?gmname=' . rawurlencode((string) ($m['gameTitle'] ?? $m['id']))
-              : $pub['launchUrl'];
+          /* Mode grand événement : plus d'écran de noms, le bouton prépare la
+             borne (mode + temps d'un tour) et les joueurs utilisent les boutons. */
+          $eventCfg = amz_event_machine($m);
+          $playUrl  = $eventCfg['enabled']
+              ? 'launch.php?machine=' . rawurlencode((string) $m['id']) . '&event=1'
+              : ($localMode && $viewsReady
+                  ? 'views/nbplayers.php?gmname=' . rawurlencode((string) ($m['gameTitle'] ?? $m['id']))
+                  : $pub['launchUrl']);
           $count    = (int) ($quick['byMachine'][$m['id']] ?? 0);
       ?>
         <?php $hs = $healthById[$m['id']] ?? null; ?>
@@ -191,6 +196,12 @@ amz_page_start('', 'index.php', '');
               <span class="mono"><?= htmlspecialchars((string) $m['ip']) ?>:<?= (int) ($m['electronPort'] ?? 3000) ?></span>
               <span class="sep">·</span>
               <span><?= $count ?> partie<?= $count > 1 ? 's' : '' ?></span>
+              <?php if ($eventCfg['enabled']): ?>
+                <span class="sep">·</span>
+                <span class="pill ok" title="Mode grand événement : nombre de joueurs au bouton, START lance">
+                  événement · <?= (int) $eventCfg['turnSeconds'] ?> s
+                </span>
+              <?php endif; ?>
               <?php if ($hs !== null): ?>
                 <span class="sep">·</span>
                 <span class="small" data-state-legend title="Portail / application de jeu">
@@ -201,7 +212,7 @@ amz_page_start('', 'index.php', '');
             </div>
 
             <div class="card-actions">
-              <a class="btn primary" href="<?= htmlspecialchars($playUrl) ?>">▶ Jouer</a>
+              <a class="btn primary" href="<?= htmlspecialchars($playUrl) ?>"><?= $eventCfg['enabled'] ? '▶ Mode événement' : '▶ Jouer' ?></a>
               <?php if ($adminReady): ?>
                 <a class="btn ghost" href="<?= htmlspecialchars($pub['adminUrl']) ?>">Réglages</a>
               <?php else: ?>

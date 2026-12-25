@@ -1,26 +1,26 @@
 {
     "connect4": {
         "state": "down",
-        "failures": 427,
+        "failures": 1073,
         "lastOkAt": null,
-        "lastCheckAt": "2026-12-24T03:55:22+01:00",
+        "lastCheckAt": "2026-12-25T13:15:08+01:00",
         "alert": true,
-        "alertSince": "2026-12-24T03:10:58+01:00"
+        "alertSince": "2026-12-24T17:35:56+01:00"
     },
     "basket": {
-        "state": "portal-only",
-        "failures": 176,
-        "lastOkAt": "2026-12-24T03:37:41+01:00",
-        "lastCheckAt": "2026-12-24T03:55:22+01:00",
+        "state": "operational",
+        "failures": 0,
+        "lastOkAt": "2026-12-25T13:15:08+01:00",
+        "lastCheckAt": "2026-12-25T13:15:08+01:00",
         "alert": false,
         "alertSince": null
     },
     "voltrush": {
         "state": "down",
-        "failures": 427,
+        "failures": 1073,
         "lastOkAt": null,
-        "lastCheckAt": "2026-12-24T03:55:22+01:00",
+        "lastCheckAt": "2026-12-25T13:15:08+01:00",
         "alert": true,
-        "alertSince": "2026-12-24T03:10:58+01:00"
+        "alertSince": "2026-12-24T17:35:56+01:00"
     }
 }

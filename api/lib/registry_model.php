@@ -345,6 +345,32 @@ function amz_machine_normalize(array $input, array $registry, ?string $existingI
         $errors['durationUnit'] = 'Unité trop longue (16 caractères maximum)';
     }
 
+    /* ---------- Mode grand événement (étape 13) ----------
+       Interrupteur par machine + temps d'un tour pour tout l'événement.
+       Champs absents d'une requête partielle : on conserve l'existant. */
+    $previous = [];
+    if ($existingId !== null) {
+        $prevIndex = amz_machine_index($registry, $existingId);
+        if ($prevIndex !== null) {
+            $previous = $registry['machines'][$prevIndex];
+        }
+    }
+
+    $eventMode = array_key_exists('eventMode', $input)
+        ? amz_bool($input['eventMode'], false)
+        : (bool) ($previous['eventMode'] ?? false);
+
+    $eventTurnSeconds = (int) ($input['eventTurnSeconds'] ?? 0);
+    if ($eventTurnSeconds < 1) {
+        $eventTurnSeconds = (int) ($previous['eventTurnSeconds'] ?? 0);
+    }
+    if ($eventTurnSeconds < 1) {
+        $eventTurnSeconds = (int) ($durations[0]['value'] ?? AMZ_EVENT_TURN_DEFAULT);
+    }
+    if ($eventTurnSeconds < 1 || $eventTurnSeconds > 3600) {
+        $errors['eventTurnSeconds'] = "Le temps d'un tour doit être compris entre 1 et 3600 secondes";
+    }
+
     /* Alias : anciennes clés de jeu encore utilisées par des liens existants */
     $aliases = [];
     $aliasesRaw = $input['aliases'] ?? '';
@@ -387,6 +413,9 @@ function amz_machine_normalize(array $input, array $registry, ?string $existingI
         'durations'        => $durations,
         'durationOptional' => $durationOptional,
         'durationUnit'     => $durationUnit,
+        // --- mode grand événement (étape 13) ---
+        'eventMode'        => $eventMode,
+        'eventTurnSeconds' => $eventTurnSeconds,
         'aliases'          => $aliases,
         'repoUrl'          => $repoUrl,
     ];

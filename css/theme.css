@@ -832,3 +832,14 @@ a.dash-kpi:hover { border-color: var(--acc); text-decoration: none; }
   color: var(--txt); font-size: 13.5px; letter-spacing: .02em; text-transform: none;
 }
 .address-value.muted { color: var(--txt-3); }
+
+/* ==========================================================================
+   ÉTAPE 13 — Mode grand événement
+   ========================================================================== */
+.event-card { border-color: rgba(255, 92, 0, .34); }
+.event-card th, .event-card td { vertical-align: top; padding-right: 14px; }
+.event-card th { white-space: nowrap; }
+.event-card td.mono, .event-card td.small.mono { white-space: nowrap; }
+.event-card h2 { margin: 0; }
+.event-card .table-wrap { margin-top: 10px; }
+.event-card .kpi .val { line-height: 1.1; }

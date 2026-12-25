@@ -16,6 +16,7 @@ function amz_nav_items(): array
         'index.php'      => ['Portail', '⌂'],
         'dashboard.php'  => ['Tableau de bord', '▤'],
         'stats.php'      => ['Statistiques', '▦'],
+        'evenement.php'  => ['Événement', '★'],
         'liaison.php'    => ['Liaison', '⚡'],
         'admin.php'      => ['Administration', '⚙'],
         'diagnostic.php' => ['Diagnostic', '✓'],

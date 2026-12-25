@@ -18,6 +18,7 @@ require_once __DIR__ . '/store.php';
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/addresses.php';
 require_once __DIR__ . '/registry_model.php';
+require_once __DIR__ . '/event_model.php';     // mode grand événement (étape 13)
 
 // Les erreurs PHP ne doivent jamais casser le JSON renvoyé au client.
 ini_set('display_errors', '0');
